@@ -1,0 +1,26 @@
+# FastAPI
+fastapi
+uvicorn[standard]
+
+# AI & Vector DB
+google-generativeai
+qdrant-client
+
+# Database
+pymongo
+motor
+
+# Google APIs
+google-api-python-client
+google-auth-oauthlib
+gspread
+
+# Auth
+python-jose[cryptography]
+passlib[bcrypt]
+python-dotenv
+
+# Data
+pandas
+pytz
+
