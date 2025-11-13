@@ -3,6 +3,10 @@
 .env.local
 .env.*.local
 
+# Dataset
+dataset/
+
+thamkhao/
 # Virtual environment
 venv/
 env/
