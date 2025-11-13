@@ -1,28 +1,25 @@
 """
-Settings - Configuration from environment variables
-API keys, database configs, etc.
+Settings - Application configuration
+
+Loads configuration from environment variables
 """
-from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import SecretStr 
 
-class Settings(BaseSettings):
-    
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+import os
+from dotenv import load_dotenv
 
-    
-    QDRANT_URL: str
-    QDRANT_API_KEY: str
-    QDRANT_COLLECTION: str
-    SQL_DATABASE_URL: str
+# Load environment variables
+load_dotenv()
 
-    gemini_api_key: SecretStr
-    google_service_account_file: str
-    google_spreadsheet_id: str
+# ==================== API Keys ====================
 
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 
-try:
-    settings = Settings()
-except Exception as e:
-    print(f"FATAL ERROR: Failed to load configuration. Check .env file!")
-    print(f"Error details: {e}")
-    raise
+# ==================== Qdrant Configuration ====================
+
+QDRANT_CONFIG = {
+    "url": os.getenv("QDRANT_URL", "http://localhost:6333"),
+    "api_key": os.getenv("QDRANT_API_KEY", None),
+    "collection_name": os.getenv("QDRANT_COLLECTION", "real_estate_ai")
+}
+
+SQL_DATABASE_URL: str

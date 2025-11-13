@@ -23,7 +23,11 @@ gspread
 python-jose[cryptography]
 passlib[bcrypt]
 
-# Config & Data
-pydantic-settings # Để đọc file .env và config
+# Data Processing
 pandas
 pytz
+pydantic-settings 
+openpyxl  # Excel file reading (optimized)
+orjson  # Fast JSON serialization (optional but recommended)
+python-multipart  # File upload support
+
