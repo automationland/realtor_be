@@ -37,10 +37,7 @@ def _connect_to_sql(app: FastAPI):
             pool_pre_ping=True,  
             pool_size=10,     
             max_overflow=20
-        )
-        
-        with engine.connect() as connection:
-            pass 
+        ) 
         
         app.state.db_engine = engine
         app.state.db_session_factory = sessionmaker(
