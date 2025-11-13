@@ -1,3 +1,5 @@
+# requirements.txt
+
 # FastAPI
 fastapi
 uvicorn[standard]
@@ -9,6 +11,8 @@ qdrant-client
 # Database
 pymongo
 motor
+sqlalchemy
+psycopg2-binary # Driver cho PostgreSQL
 
 # Google APIs
 google-api-python-client
@@ -18,11 +22,11 @@ gspread
 # Auth
 python-jose[cryptography]
 passlib[bcrypt]
-python-dotenv
 
 # Data Processing
 pandas
 pytz
+pydantic-settings 
 openpyxl  # Excel file reading (optimized)
 orjson  # Fast JSON serialization (optional but recommended)
 python-multipart  # File upload support

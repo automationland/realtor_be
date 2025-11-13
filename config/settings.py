@@ -22,3 +22,4 @@ QDRANT_CONFIG = {
     "collection_name": os.getenv("QDRANT_COLLECTION", "real_estate_ai")
 }
 
+SQL_DATABASE_URL: str

@@ -14,10 +14,10 @@ from routers import chat, listings, admin, schedule, data_management
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    print("🚀 Starting Real Estate AI Chatbot Backend")
+    print("Starting Real Estate AI Chatbot Backend")
     yield
     # Shutdown
-    print("🛑 Shutting down Real Estate AI Chatbot Backend")
+    print("Shutting down Real Estate AI Chatbot Backend")
 
 # Create FastAPI app
 app = FastAPI(
