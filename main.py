@@ -8,7 +8,6 @@ from fastapi import FastAPI
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker 
-from pymongo import MongoClient
 from qdrant_client import QdrantClient
 
 from config.settings import settings
