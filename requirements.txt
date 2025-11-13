@@ -20,7 +20,10 @@ python-jose[cryptography]
 passlib[bcrypt]
 python-dotenv
 
-# Data
+# Data Processing
 pandas
 pytz
+openpyxl  # Excel file reading (optimized)
+orjson  # Fast JSON serialization (optional but recommended)
+python-multipart  # File upload support
 
