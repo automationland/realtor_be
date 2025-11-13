@@ -44,13 +44,13 @@ async def scan_data(
         
         # Validate file size (max 50MB)
         file_content = await file.read()
-        if len(file_content) > 50 * 1024 * 1024:  # 50MB
+        if len(file_content) > 50 * 1024 * 1024:
             raise HTTPException(
                 status_code=400,
                 detail="File size exceeds 50MB limit"
             )
         
-        # Process Excel file - handles everything: duplicate check, save, and convert to JSON
+        # Process Excel file
         result = data_service.process_excel_upload(
             file_content=file_content,
             filename=file.filename
@@ -64,10 +64,8 @@ async def scan_data(
     except HTTPException:
         raise
     except DataServiceError as e:
-        # User-facing errors (e.g. invalid file format)
         raise HTTPException(status_code=400, detail=e.message)
     except Exception as e:
-        # Unexpected system errors
         import logging
         logger = logging.getLogger("data_management")
         logger.error(f"Error in scan_data: {e}", exc_info=True)

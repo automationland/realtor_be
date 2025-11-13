@@ -70,7 +70,6 @@ class DataService:
             return False
         
         try:
-            # Quick scan first 2 levels to check if any .xlsx/.xls files exist
             for year_entry in os.scandir(self.upload_dir):
                 if year_entry.is_dir():
                     for month_entry in os.scandir(year_entry.path):
@@ -484,8 +483,6 @@ class DataService:
             logger.error(f"Error in Excel pipeline: {e}", exc_info=True)
             raise DataServiceError(f"Failed to process Excel: {str(e)}")
     
-    # Old _process_excel_to_json() method removed - replaced by modular pipeline:
-    # _process_excel_pipeline(), read_excel(), detect_columns(), normalize_and_convert(), save_json()
 
     def validate_json_structure(self, json_data: Dict[str, Any]) -> bool:
         """Validate JSON structure for Qdrant upload"""
