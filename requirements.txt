@@ -1,3 +1,5 @@
+# requirements.txt
+
 # FastAPI
 fastapi
 uvicorn[standard]
@@ -9,6 +11,8 @@ qdrant-client
 # Database
 pymongo
 motor
+sqlalchemy
+psycopg2-binary # Driver cho PostgreSQL
 
 # Google APIs
 google-api-python-client
@@ -18,9 +22,8 @@ gspread
 # Auth
 python-jose[cryptography]
 passlib[bcrypt]
-python-dotenv
 
-# Data
+# Config & Data
+pydantic-settings # Để đọc file .env và config
 pandas
 pytz
-
