@@ -23,7 +23,8 @@ data_service = DataService()
 
 @router.post("/scan", response_model=ScanDataResponse)
 async def scan_data(
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    sheet_name: Optional[str] = None
 ):
     """
     Upload and process Excel file to JSON
@@ -31,8 +32,13 @@ async def scan_data(
     Both Excel and JSON files are saved in: upload/YYYY/MM/DD/
     
     - **file**: Excel file (.xlsx, .xls) to process
+    - **sheet_name**: Optional sheet name to process (case-insensitive). If not provided, uses first sheet.
     
     Returns processing results with list of records
+    
+    Examples:
+    - sheet_name="Sheet1" or "sheet1" (case-insensitive)
+    - sheet_name=None (uses first sheet)
     """
     try:
         # Validate file type
@@ -50,10 +56,11 @@ async def scan_data(
                 detail="File size exceeds 50MB limit"
             )
         
-        # Process Excel file
+        # Process Excel file with optional sheet name
         result = data_service.process_excel_upload(
             file_content=file_content,
-            filename=file.filename
+            filename=file.filename,
+            sheet_name=sheet_name
         )
         
         if result["error"] is None:
