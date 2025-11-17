@@ -30,8 +30,5 @@ def classify_intent(text: str) -> Tuple[str, float]:
     for intent, patterns in INTENT_PATTERNS.items():
         for p in patterns:
             if re.search(p, text):
-                # tạm thời cho 0.9, sau này dùng model sẽ là prob thực
                 return intent, 0.9
-
-    # fallback
     return "general_conversation", 0.6

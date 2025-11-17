@@ -1,6 +1,6 @@
 from typing import Dict, Any
 
-from core.gazetteer import (
+from nlu.entity_extractors import (
     extract_bedroom,
     extract_price,
     extract_direction,

@@ -1,3 +1,8 @@
+"""
+Normalizer - Standardize extracted values
+"""
+# TODO: Implement Normalizer class
+
 import regex as re
 import unicodedata
 

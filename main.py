@@ -6,7 +6,7 @@ Real Estate AI Chatbot Backend
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from nlu.router import router as nlu_router
+from routers.nlu_router import router as nlu_router
 
 
 # Import routers

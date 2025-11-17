@@ -1,6 +1,6 @@
 from fastapi import APIRouter
-from models.nlu_models import NLURequest, NLUPayload
-from services.nlu_service import process_nlu
+from models.nlu_schemas import NLURequest, NLUPayload
+from services.processor import process_nlu
 
 router = APIRouter(prefix="/nlu", tags=["NLU"])
 
