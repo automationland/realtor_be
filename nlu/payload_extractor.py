@@ -8,16 +8,19 @@ from nlu.entity_extractors import (
     extract_phone,
 )
 import dateparser
+import regex as re
 
 
 def extract_datetime(text: str):
-    dt = dateparser.parse(
-        text,
-        languages=["vi"],
-        settings={"TIMEZONE": "Asia/Ho_Chi_Minh", "RETURN_AS_TIMEZONE_AWARE": True},
-    )
-    return dt.isoformat() if dt else None
-
+    try:
+       dt = dateparser.parse(
+           text,
+           languages=["vi"],
+           settings={"TIMEZONE": "Asia/Ho_Chi_Minh", "RETURN_AS_TIMEZONE_AWARE": True},
+       )
+       return dt.isoformat() if dt else None
+    except Exception:
+        return None
 
 def extract_payload(intent: str, text: str) -> Dict[str, Any]:
     payload: Dict[str, Any] = {}

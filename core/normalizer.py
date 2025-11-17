@@ -32,8 +32,9 @@ def normalize_text(text: str) -> str:
     text = unicodedata.normalize("NFC", text)
     text = text.lower()
     text = re.sub(r"[^\p{L}\p{N}\s]", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
     
     for key, value in SLANG_MAP.items():
-        text = re.sub(r"\s+", " ", text).strip()
+        text = re.sub(r'\b' + re.escape(key) + r'\b', value, text)
 
     return text

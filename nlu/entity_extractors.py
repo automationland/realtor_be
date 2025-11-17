@@ -2,7 +2,7 @@ import regex as re
 from typing import Optional, Dict
 
 PRICE_PATTERN = re.compile(
-    r"(\d+(?:[\.,]\d+)?)(?:\s*|-)?(tỷ|ty|triệu|tr|m|million|usd)",
+    r"(\d+(?:[\.,]\d+)?)\s*(tỷ|ty|triệu|tr|m|million|usd)",
     re.IGNORECASE
 )
 
@@ -35,6 +35,13 @@ DIRECTION_MAP = {
     "n": "Nam",
     "s": "Bắc", "b": "Bắc",
 }
+
+DIRECTION_MAP.update({
+    "đông bắc": "Đông Bắc",
+    "đông nam": "Đông Nam",
+    "tây bắc": "Tây Bắc",
+    "tây nam": "Tây Nam",
+})
 
 def extract_price(text: str) -> Optional[Dict]:
     """Extract price and normalize to VND."""

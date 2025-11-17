@@ -26,6 +26,12 @@ class ContextManager:
         self.history.append(merged)
 
         return merged
+    
+    def reset(self):
+        self.history.clear()
+    
+    def get_context(self) -> Dict[str, Any]:
+        return dict(self.history[-1]) if self.history else {}
 
 
 context_manager = ContextManager()

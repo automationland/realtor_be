@@ -9,4 +9,4 @@ def detect_language(text: str) -> str:
             return 'vi'
         return "en"
     except Exception:
-        return "vn"
+        return "vi"
