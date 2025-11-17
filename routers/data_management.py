@@ -6,6 +6,7 @@ Handles Excel to JSON conversion and Qdrant data uploads
 import json
 import os
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+from fastapi.concurrency import run_in_threadpool
 from typing import Optional
 from pathlib import Path
 
@@ -23,7 +24,8 @@ data_service = DataService()
 
 @router.post("/scan", response_model=ScanDataResponse)
 async def scan_data(
-    file: UploadFile = File(...)
+    file: UploadFile = File(...),
+    sheet_name: Optional[str] = None
 ):
     """
     Upload and process Excel file to JSON
@@ -31,8 +33,13 @@ async def scan_data(
     Both Excel and JSON files are saved in: upload/YYYY/MM/DD/
     
     - **file**: Excel file (.xlsx, .xls) to process
+    - **sheet_name**: Optional sheet name to process (case-insensitive). If not provided, uses first sheet.
     
     Returns processing results with list of records
+    
+    Examples:
+    - sheet_name="Sheet1" or "sheet1" (case-insensitive)
+    - sheet_name=None (uses first sheet)
     """
     try:
         # Validate file type
@@ -50,10 +57,12 @@ async def scan_data(
                 detail="File size exceeds 50MB limit"
             )
         
-        # Process Excel file
-        result = data_service.process_excel_upload(
+        # Process Excel file with optional sheet name in a separate thread
+        result = await run_in_threadpool(
+            data_service.process_excel_upload,
             file_content=file_content,
-            filename=file.filename
+            filename=file.filename,
+            sheet_name=sheet_name
         )
         
         if result["error"] is None:
@@ -156,7 +165,7 @@ async def cleanup_old_files(days: int = 7):
     - **days**: Files older than this many days will be deleted (default: 7)
     """
     try:
-        data_service.cleanup_old_files(days)
+        await run_in_threadpool(data_service.cleanup_old_files, days)
         return {
             "success": True,
             "message": f"Cleaned up files older than {days} days"

@@ -42,13 +42,30 @@ backend2/
 ## Setup
 
 ```bash
+cd backend
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp env_template.txt .env
-# Edit .env with your credentials
-uvicorn main:app --reload
+
+
 ```
+
+## Chạy ứng dụng
+
+```bash
+# Development
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
+
+# Production
+uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4
+```
+
+Truy cập:
+
+- API Docs: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
+- Health Check: http://localhost:8000/api/v1/health
 
 ## Flow
 
 User → Chat Router → Sales Agent → NLU Pipeline → Handler → Services → Response
-
