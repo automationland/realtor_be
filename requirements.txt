@@ -31,3 +31,6 @@ openpyxl  # Excel file reading (optimized)
 orjson  # Fast JSON serialization (optional but recommended)
 python-multipart  # File upload support
 
+dateparser
+langdetect
+

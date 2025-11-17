@@ -6,6 +6,8 @@ Real Estate AI Chatbot Backend
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from routers.nlu_router import router as nlu_router
+
 
 # Import routers
 from routers import chat, listings, admin, schedule, data_management
@@ -42,12 +44,14 @@ app.include_router(listings)
 app.include_router(admin)
 app.include_router(schedule)
 app.include_router(data_management)
+app.include_router(nlu_router)
 
 # Health check endpoint
 @app.get("/health")
 async def health_check():
     """Health check endpoint"""
     return {"status": "healthy", "service": "real-estate-ai-chatbot"}
+
 
 # Root endpoint
 @app.get("/")

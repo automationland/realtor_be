@@ -23,4 +23,4 @@ async def lifespan(app: FastAPI):
     close_qdrant_connection(app)
     close_sql_connection(app)
     
-    logger.info("Cleaned up. Bye.!")
+    logger.info("Cleaned up. Goodbye.!")
