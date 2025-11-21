@@ -12,9 +12,9 @@ class GeminiService:
         try:
             self.client = genai.Client(api_key=GEMINI_API_KEY)
             self.model_name = GEMINI_MODEL_NAME
-            logger.info(f"[Gemini] Client initialized with model: {self.model_name}")
+            logger.info(f"[Gemini] Client initialized (model configured={bool(self.model_name)})")
         except Exception as e:
-            logger.error(f"Không thể khởi tạo Gemini Client: {e}")
+            logger.error(f"Cannot initialize Gemini Client: {e}")
             raise e
 
     async def generate_content(
@@ -24,18 +24,17 @@ class GeminiService:
         max_tokens: int = None,
         response_format: str = "text"
     ) -> Any:
-
         try:
             response = await anyio.to_thread.run_sync(
                 lambda: self.client.models.generate_content(
                     model=self.model_name,
                     contents=[prompt]
-                )
+                ),
+                cancellable=True
             )
             return response
-
         except Exception as e:
-            logger.error(f"Lỗi khi gọi Gemini API: {e}")
+            logger.error(f"Error calling Gemini API: {e}")
             raise e
 
     async def count_tokens(self, text: str) -> int:
@@ -44,11 +43,12 @@ class GeminiService:
                 lambda: self.client.models.count_tokens(
                     model=self.model_name,
                     contents=[text]
-                )
+                ),
+                cancellable=True
             )
-            return result.total_tokens
+            return getattr(result, "total_tokens", 0)
         except Exception as e:
-            logger.error(f"Lỗi count_tokens: {e}")
+            logger.error(f"Error count_tokens: {e}")
             return 0
 
     def get_model_info(self) -> Dict[str, Any]:

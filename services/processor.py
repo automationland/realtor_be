@@ -1,19 +1,28 @@
-from core.language_detector import detect_language
-from core.normalizer import normalize_text
-from core.tokenizer import tokenize
-from nlu.intent_classifier import classify_intent
 from nlu.payload_extractor import extract_payload
 from nlu.context_manager import context_manager
+from core.normalizer import normalize_query
+from nlu.intent_classifier import IntentClassifier
+from typing import Dict, Any
+from utils.logger import get_logger
+
+logger = get_logger(__name__)
+
+_intent_classifier = IntentClassifier()
+
 
 async def process_nlu(text: str) -> dict:
-    language = detect_language(text)
-    normalized_text = normalize_text(text)
-    _tokens = tokenize(normalized_text)
+    """
+    Top-level NLU processing pipeline for backward-compatibility code paths.
+    Returns a dictionary summarizing intent, payload, language, normalized_text.
+    """
+    language = "vi"  
+    normalized = normalize_query(text)
+    normalized_text = normalized.get("normalized_query", text)
 
-    ai_result = await classify_intent(normalized_text)
+    ai_result = await _intent_classifier.classify_intent(normalized_text)
 
     intent = ai_result.get("intent", "casual")
-    confidence = 1.0 
+    confidence = ai_result.get("confidence", 1.0)
     ai_slots = ai_result.get("slots", {})
 
     raw_payload = extract_payload(intent, normalized_text)
@@ -23,13 +32,13 @@ async def process_nlu(text: str) -> dict:
     else:
         full_payload_data = ai_slots
 
-    final_payload = context_manager.merge(full_payload_data)
+    final_payload = context_manager.merge({"slots": full_payload_data, "intent": intent})
 
     return {
         "intent": intent,
         "confidence": confidence,
-        "payload": final_payload,
+        "payload": final_payload.get("slots", {}),
         "language": language,
         "normalized_text": normalized_text,
-        "ai_response": ai_result.get("answer") 
+        "ai_response": ai_result.get("answer")
     }

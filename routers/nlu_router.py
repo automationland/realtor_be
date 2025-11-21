@@ -9,6 +9,7 @@ router = APIRouter()
 intent_classifier = IntentClassifier()
 logger = get_logger(__name__)
 
+
 @router.post("/nlu/parse", response_model=NLUPayload)
 async def parse_text(body: NLURequest, request: Request):
     try:
