@@ -7,6 +7,9 @@ uvicorn[standard]
 # AI & Vector DB
 google-generativeai
 qdrant-client
+sentence-transformers  # For Vietnamese_Embedding model
+torch  # Required by sentence-transformers
+
 
 # Database
 pymongo
@@ -33,4 +36,7 @@ python-multipart  # File upload support
 
 dateparser
 langdetect
+python-multipart
+
+dotenv
 
