@@ -5,19 +5,25 @@ from nlu.intent_classifier import classify_intent
 from nlu.payload_extractor import extract_payload
 from nlu.context_manager import context_manager
 
-
-def process_nlu(text: str) -> dict:
+async def process_nlu(text: str) -> dict:
     language = detect_language(text)
-
     normalized_text = normalize_text(text)
-
     _tokens = tokenize(normalized_text)
 
-    intent, confidence = classify_intent(normalized_text)
+    ai_result = await classify_intent(normalized_text)
+
+    intent = ai_result.get("intent", "casual")
+    confidence = 1.0 
+    ai_slots = ai_result.get("slots", {})
 
     raw_payload = extract_payload(intent, normalized_text)
 
-    final_payload = context_manager.merge(raw_payload)
+    if isinstance(raw_payload, dict):
+        full_payload_data = {**raw_payload, **ai_slots}
+    else:
+        full_payload_data = ai_slots
+
+    final_payload = context_manager.merge(full_payload_data)
 
     return {
         "intent": intent,
@@ -25,4 +31,5 @@ def process_nlu(text: str) -> dict:
         "payload": final_payload,
         "language": language,
         "normalized_text": normalized_text,
+        "ai_response": ai_result.get("answer") 
     }

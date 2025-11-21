@@ -1,5 +1,5 @@
 import regex as re
-from typing import Optional, Dict
+from typing import Optional, Dict, Any
 
 PRICE_PATTERN = re.compile(
     r"(\d+(?:[\.,]\d+)?)\s*(tỷ|ty|triệu|tr|m|million|usd)",
@@ -43,7 +43,43 @@ DIRECTION_MAP.update({
     "tây nam": "Tây Nam",
 })
 
-def extract_price(text: str) -> Optional[Dict]:
+"""
+Entity Extractors - Extract structured information from Vietnamese text
+
+This module provides functions to extract real estate-related entities like:
+- Price: "3 tỷ" -> 3,000,000,000 VND
+- Bedrooms: "2PN" -> 2
+- Direction: "hướng Đông Nam" -> "Đông Nam"
+- Phone: "0908123456" -> "+84908123456"
+"""
+
+def extract_price(text: str) -> Optional[Dict[str, Any]]:
+    """Extract and normalize price from Vietnamese text.
+    
+    Supports multiple formats:
+    - Tỷ (Billion): "3 tỷ", "5ty", "2 tỷ VND"
+    - Triệu (Million): "2500 triệu", "15tr", "1.5m"
+    - USD: "1000 USD"
+    
+    Args:
+        text: Vietnamese text containing price information
+        
+    Returns:
+        Dict with structure:
+        {
+            "min": Optional[int],      # Minimum price in VND
+            "max": int,                # Maximum price in VND
+            "currency": "VND"
+        }
+        Returns None if no valid price found.
+        
+    Example:
+        >>> extract_price("Căn hộ dưới 3 tỷ")
+        {"min": None, "max": 3000000000, "currency": "VND"}
+        
+        >>> extract_price("Giá 15-16 triệu/m2")
+        {"min": 15000000, "max": 16000000, "currency": "VND"}
+    """
     """Extract price and normalize to VND."""
     m = PRICE_PATTERN.search(text)
     if not m:
