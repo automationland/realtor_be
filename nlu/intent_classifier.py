@@ -1,34 +1,174 @@
-import regex as re
-from typing import Tuple
+import json
+import re
+from typing import Dict, Any, Tuple
+from tenacity import retry, stop_after_attempt, wait_exponential
+from functools import lru_cache
 
-INTENT_PATTERNS = {
-    "search_apartment": [
-        r"\btìm\b.*\bcăn\b",
-        r"phòng ngủ",
-        r"căn hộ.*từ",
-        r"căn.*dưới",
-    ],
-    "show_details": [
-        r"xem chi tiết",
-        r"\bchi tiết\b",
-        r"căn\s+[a-zA-Z]\d{3,5}",
-    ],
-    "book_appointment": [
-        r"\bđặt lịch\b",
-        r"xem căn.*(mai|ngày mai|cuối tuần)",
-        r"hẹn xem",
-    ],
-    "ask_question": [
-        r"bao nhiêu",
-        r"giá.*căn",
-        r"diện tích.*bao nhiêu",
-    ],
-}
+from services.gemini_service import GeminiService
+from config.settings import PROPERTY_KEYWORDS, INTENT_FALLBACK_CASUAL
+from utils.logger import get_logger
+from core.tokenizer import AdvancedTokenizer
+from nlu.rules_classifier import RulesClassifier
+from core.exceptions import IntentClassificationError
+
+logger = get_logger(__name__)
+
+# Cache helper that only depends on query string (avoid caching with self)
+@lru_cache(maxsize=100)
+def _check_cache_query(query: str) -> Tuple[bool, str]:
+    query_lower = query.lower().strip()
+    simple_queries = {
+        "chào": "casual",
+        "cảm ơn": "casual",
+        "hello": "casual",
+        "thanks": "casual",
+    }
+    for key, intent in simple_queries.items():
+        if key in query_lower:
+            return True, intent
+    return False, ""
 
 
-def classify_intent(text: str) -> Tuple[str, float]:
-    for intent, patterns in INTENT_PATTERNS.items():
-        for p in patterns:
-            if re.search(p, text):
-                return intent, 0.9
-    return "general_conversation", 0.6
+class IntentClassifier:
+    """Classifier to determine intent and extract entities (slots) simultaneously"""
+
+    def __init__(self):
+        self.gemini_service = GeminiService()
+        self.tokenizer = AdvancedTokenizer()
+        self.rules_classifier = RulesClassifier()
+        self.intent_prompt = self._load_intent_prompt()
+
+    def _load_intent_prompt(self) -> str:
+        """Advanced prompt: Request Intent + Slots + Reasoning"""
+        return """
+        You are an expert AI in Real Estate (BĐS) in Vietnam.
+        Task: Analyze user's spoken sentence and extract structured information (JSON).
+
+        ### 1. INTENT DEFINITION
+        - casual: Greetings, thanks, chatting not related to real estate.
+        - property_search: User wants to search, buy, rent real estate.
+        - sales_assistance: User asks about procedures, legal, comparison, market consultation, loans, scheduling.
+
+        ### 2. SLOT EXTRACTION RULES
+        Extract the following fields into object "slots":
+        - location: (string) District/Commune, City, Project name.
+        - property_type: (string) "căn hộ", "nhà phố", "đất nền", "biệt thự", "văn phòng", "phòng trọ".
+        - price_min: (number - unit: Billion VND)
+        - price_max: (number - unit: Billion VND)
+        - area_min: (number - m2)
+        - area_max: (number - m2)
+        - transaction_type: (string) "buy" (mua) or "rent" (thuê).
+        - action: (string) "schedule" (đặt lịch), "consult" (tư vấn).
+
+        ### 3. OUTPUT FORMAT
+        Example: "Lên lịch tư vấn cho tôi căn ở Quận 2"
+        {
+          "intent": "sales_assistance",
+          "slots": {
+            "location": "Quận 2",
+            "action": "schedule",
+            "property_type": "căn hộ"
+          },
+          "normalized_query": "Lên lịch tư vấn căn hộ Quận 2"
+        }
+        """
+
+    def _clean_json_text(self, text: str) -> str:
+        """Clean JSON string from AI (remove markdown, backticks)"""
+        if not text:
+            return "{}"
+        cleaned = re.sub(r"^```json\s*", "", text, flags=re.MULTILINE)
+        cleaned = re.sub(r"^```\s*", "", cleaned, flags=re.MULTILINE)
+        cleaned = re.sub(r"\s*```$", "", cleaned, flags=re.MULTILINE)
+        return cleaned.strip()
+
+    def _looks_like_property_related(self, query: str) -> bool:
+        """Check if the question is related to real estate based on keywords"""
+        query_lower = query.lower()
+        return any(keyword in query_lower for keyword in PROPERTY_KEYWORDS)
+
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=2, max=10))
+    async def _analyze_with_ai(self, query: str) -> Dict[str, Any]:
+        """Analyze intent using AI (Gemini)"""
+        raw_text = ""
+        try:
+            full_prompt = f"{self.intent_prompt}\n\nUSER QUERY: {query}"
+            response = await self.gemini_service.generate_content(
+                prompt=full_prompt,
+                temperature=0.2,
+                response_format="json"
+            )
+
+            if hasattr(response, "text"):
+                raw_text = response.text
+            else:
+                raw_text = str(response)
+
+            cleaned_text = self._clean_json_text(raw_text)
+            data = json.loads(cleaned_text)
+
+            logger.info("AI Analysis Success")
+            return data
+
+        except json.JSONDecodeError as e:
+            logger.error(f"JSON Decode Error: {e} | Raw Text: {raw_text}")
+            if self._looks_like_property_related(query):
+                return {"intent": "property_search", "slots": {}, "normalized_query": query}
+            return {"intent": "casual", "answer": INTENT_FALLBACK_CASUAL}
+
+        except Exception as e:
+            logger.error(f"Unexpected error in AI analysis: {e}", exc_info=True)
+            raise IntentClassificationError(f"AI analysis failed: {str(e)}")
+
+    async def classify_intent(self, query: str) -> Dict[str, Any]:
+        """
+        Public function to be called from outside (Router/Pipeline).
+        Returns a dictionary with keys: intent, slots, confidence, answer, normalized_query, ...
+        """
+        if not isinstance(query, str) or not query.strip():
+            raise ValueError("Query cannot be empty")
+
+        cached, intent = _check_cache_query(query)
+        if cached:
+            return {
+                "intent": intent,
+                "confidence": 1.0,
+                "cached": True,
+                "slots": {},
+                "normalized_query": query.strip()
+            }
+
+        tokenized_data = None
+        try:
+            tokenized_data = self.tokenizer.tokenize(query)
+            cleaned_query = tokenized_data.get("segmented_text", query.strip())
+        except Exception as e:
+            logger.warning(f"Tokenization error: {e}")
+            cleaned_query = query.strip()
+
+        fast_result = self.rules_classifier.check_rules(cleaned_query)
+        if fast_result:
+            logger.info(f"Hit Fast Path Rules: {fast_result.get('intent')}")
+            fast_result.update({
+                "normalized_query": cleaned_query,
+                "original_query": query,
+                "query_type": "general",
+                "filters": fast_result.get("slots", {})
+            })
+            return fast_result
+
+        logger.info("No rule match, switching to AI path...")
+        result = await self._analyze_with_ai(cleaned_query)
+
+        final_result = {
+            "intent": result.get("intent", "casual"),
+            "slots": result.get("slots", {}),
+            "confidence": result.get("confidence", 0.7),
+            "answer": result.get("answer"),
+            "query_type": result.get("query_type", "listing"),
+            "filters": result.get("slots", {}),
+            "normalized_query": result.get("normalized_query", cleaned_query),
+            "original_query": query,
+            "reasoning": result.get("reasoning", "")
+        }
+        return final_result

@@ -5,7 +5,7 @@ fastapi
 uvicorn[standard]
 
 # AI & Vector DB
-google-generativeai
+google-genai
 qdrant-client
 sentence-transformers  # For Vietnamese_Embedding model
 torch  # Required by sentence-transformers
@@ -36,7 +36,6 @@ python-multipart  # File upload support
 
 dateparser
 langdetect
-python-multipart
 
-dotenv
-
+pytest
+slowapi
