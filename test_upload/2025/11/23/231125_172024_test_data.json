@@ -1,0 +1,63 @@
+{
+  "batch_id": "b25c5539-c504-4f9f-a78c-23a875b6e372",
+  "source_file": "test_data.xlsx",
+  "processed_at": "2025-11-23T17:20:24.436971",
+  "total_records": 3,
+  "excel_info": {
+    "sheets": [
+      "Sheet1"
+    ],
+    "selected_sheet": "Sheet1",
+    "header_row": 0,
+    "detected_columns": {
+      "Mã căn": "ma_can",
+      "Tòa": "toa",
+      "Tầng": "tang",
+      "Loại phòng": "loai_can",
+      "Diện tích": "dien_tich",
+      "Giá bán": "gia_ban",
+      "Hướng": "huong"
+    }
+  },
+  "data": [
+    {
+      "ma_can": "S1.05.12",
+      "toa": "S1",
+      "tang": 5,
+      "dien_tich": 70.5,
+      "gia_ban": 3500000000,
+      "huong": "Đông Nam",
+      "so_phong_ngu": 2,
+      "can": 12,
+      "_id": "b25c5539-c504-4f9f-a78c-23a875b6e372_0",
+      "_source_file": "test_data.xlsx",
+      "_processed_at": "2025-11-23T17:20:24.436790"
+    },
+    {
+      "ma_can": "S2.10.05",
+      "toa": "S2",
+      "tang": 10,
+      "dien_tich": 95.0,
+      "gia_ban": 5200000000,
+      "huong": "Tây Bắc",
+      "so_phong_ngu": 3,
+      "can": 5,
+      "_id": "b25c5539-c504-4f9f-a78c-23a875b6e372_1",
+      "_source_file": "test_data.xlsx",
+      "_processed_at": "2025-11-23T17:20:24.436864"
+    },
+    {
+      "ma_can": "S3.20.01",
+      "toa": "S3",
+      "tang": 20,
+      "dien_tich": 45.2,
+      "gia_ban": 2100000000,
+      "huong": "Nam",
+      "so_phong_ngu": 1,
+      "can": 1,
+      "_id": "b25c5539-c504-4f9f-a78c-23a875b6e372_2",
+      "_source_file": "test_data.xlsx",
+      "_processed_at": "2025-11-23T17:20:24.436916"
+    }
+  ]
+}
