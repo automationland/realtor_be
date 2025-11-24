@@ -46,8 +46,9 @@ class IntentClassifier:
 
         ### 1. INTENT DEFINITION
         - casual: Greetings, thanks, chatting not related to real estate.
-        - property_search: User wants to search, buy, rent real estate.
+        - search_apartment: User wants to search, buy, rent real estate.
         - sales_assistance: User asks about procedures, legal, comparison, market consultation, loans, scheduling.
+        - show_details: User requests detailed info about a specific property listing.
 
         ### 2. SLOT EXTRACTION RULES
         Extract the following fields into object "slots":
