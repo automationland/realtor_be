@@ -51,9 +51,9 @@ class ContextMerger:
 
     def _determine_stage(self, intent: Optional[str], current_stage: Optional[str]) -> str:
         """Determine conversation stage (Simple logic)"""
-        if intent in ["property_search", "search_apartment"]:
+        if intent in ["search_apartment"]:
             return "searching"
-        elif intent in ["sales_assistance", "book_appointment"]:
+        elif intent in ["book_appointment"]:
             return "consulting"
         elif intent in ["show_details"]:
             return "viewing_details"
