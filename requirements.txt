@@ -39,3 +39,5 @@ langdetect
 
 pytest
 slowapi
+tenacity
+ijson

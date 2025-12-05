@@ -6,6 +6,10 @@
 # Upload folder - user data
 upload/
 
+tests/
+
+test_upload/
+
 # Reference/Documentation folder
 thamkhao/
 

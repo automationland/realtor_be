@@ -97,50 +97,26 @@ class DataService:
         self.upload_index[filename] = file_path
         self._save_index()
 
-    def process_excel_upload(self, file_content: bytes, filename: str, sheet_name: Optional[str] = None) -> Dict[str, Any]:
+    def process_excel_upload(self, file_path: str, filename: str, sheet_name: Optional[str] = None) -> Dict[str, Any]:
         """
         Main entry point: Upload Excel → Convert to JSON
         
         Args:
-            file_content: Excel file content as bytes
+            file_path: Path to the uploaded Excel file
             filename: Original filename
             sheet_name: Optional sheet name to process (case-insensitive). If None, uses first sheet.
         
         Steps:
-        1. Check if file already exists (avoid duplicates)
-        2. Save Excel file to upload/YYYY/MM/DD/
-        3. Read Excel and find header row (look for 'STT')
-        4. Detect columns (map Vietnamese/English names to standard fields)
-        5. Process each row: clean data, convert types, extract from ma_can
-        6. Save JSON file with all data
+            1. Check if file already exists (avoid duplicates) - skipped as we process the uploaded file directly
+            2. Read Excel and find header row (look for 'STT')
+            3. Detect columns (map Vietnamese/English names to standard fields)
+            4. Process each row: clean data, convert types, extract from ma_can
+            5. Save JSON file with all data
         """
         try:
-            # Step 1: Check existing file
-            existing_file = self.upload_index.get(filename)
-            if existing_file and Path(existing_file).exists():
-                logger.info(f"File '{filename}' already exists, using existing version")
-                excel_file_path = existing_file
-            else:
-                # Save new Excel file
-                now = datetime.now()
-                year_folder = now.strftime("%Y")
-                month_folder = now.strftime("%m")
-                day_folder = now.strftime("%d")
-                
-                date_path = self.upload_dir / year_folder / month_folder / day_folder
-                date_path.mkdir(parents=True, exist_ok=True)
-                
-                date_part = now.strftime("%d%m%y")
-                time_part = now.strftime("%H%M%S")
-                saved_filename = f"{date_part}_{time_part}_{filename}"
-                excel_file_path = str(date_path / saved_filename)
-                
-                with open(excel_file_path, 'wb') as f:
-                    f.write(file_content)
-                
-                self.upload_index[filename] = excel_file_path
-                self._save_index()
-                logger.info(f"Saved new file: {excel_file_path}")
+            # Use the provided file path directly
+            excel_file_path = file_path
+            logger.info(f"Processing file: {excel_file_path}")
             
             # Step 2: Read Excel and find header
             wb = openpyxl.load_workbook(excel_file_path, read_only=True, data_only=True)
