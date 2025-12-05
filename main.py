@@ -7,6 +7,19 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from routers.nlu_router import router as nlu_router
+import logging
+import sys
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.StreamHandler(sys.stdout),
+        # logging.FileHandler("app.log") # Optional: log to file
+    ]
+)
+logger = logging.getLogger("main")
 
 
 # Import routers

@@ -9,10 +9,12 @@ Features:
   - Batch encoding with progress tracking
   - Support for multiple embedding models
   - Automatic dimension detection
+  - Thread-safe singleton and initialization
 """
 
 import logging
 import os
+import threading
 from typing import List, Optional, Union
 import numpy as np
 from dotenv import load_dotenv
@@ -54,25 +56,35 @@ class EmbeddingService:
         self.max_seq_length = max_seq_length
         self.batch_size = batch_size
         
-        # Auto-detect device
+        # Auto-detect device safely
         if device is None:
-            import torch
-            self.device = "cuda" if torch.cuda.is_available() else "cpu"
+            try:
+                import torch
+                self.device = "cuda" if torch.cuda.is_available() else "cpu"
+            except ImportError:
+                logger.warning("Torch not found, defaulting to cpu")
+                self.device = "cpu"
+            except Exception as e:
+                logger.warning(f"Error detecting device: {e}, defaulting to cpu")
+                self.device = "cpu"
         else:
             self.device = device
         
         # Lazy loading - model will be loaded on first use
         self._model = None
         self._vector_dim = None
+        self._lock = threading.Lock()
         
-        logger.info(f"Initialized EmbeddingService with model: {model_name}")
+        logger.info(f"Initialized EmbeddingService with model: {self.model_name}")
         logger.info(f"Device: {self.device}")
     
     @property
     def model(self):
-        """Lazy load model on first access."""
+        """Lazy load model on first access (Thread-safe)."""
         if self._model is None:
-            self._load_model()
+            with self._lock:
+                if self._model is None:  # Double-check locking
+                    self._load_model()
         return self._model
     
     @property
@@ -130,44 +142,66 @@ class EmbeddingService:
         if not texts:
             return np.array([])
         
+        # Validate and truncate inputs
+        cleaned_texts = []
+        for text in texts:
+            if not isinstance(text, str):
+                text = str(text)
+            # Simple truncation if extremely long (heuristic)
+            # Real truncation happens in model.encode, but this avoids OOM for massive strings
+            if len(text) > self.max_seq_length * 10: 
+                text = text[:self.max_seq_length * 10]
+            cleaned_texts.append(text)
+        
         # Use default batch size if not specified
         if batch_size is None:
             batch_size = self.batch_size
         
         try:
-            logger.info(f"Encoding {len(texts)} texts...")
+            # Reduce log verbosity - only log if batch is large
+            if len(cleaned_texts) > 100:
+                logger.info(f"Encoding {len(cleaned_texts)} texts...")
+            else:
+                logger.debug(f"Encoding {len(cleaned_texts)} texts...")
             
             embeddings = self.model.encode(
-                texts,
+                cleaned_texts,
                 batch_size=batch_size,
                 show_progress_bar=show_progress,
                 normalize_embeddings=normalize,
                 convert_to_numpy=True
             )
             
-            logger.info(f"✓ Generated embeddings shape: {embeddings.shape}")
+            # Ensure return type is always numpy array
+            if not isinstance(embeddings, np.ndarray):
+                embeddings = np.array(embeddings)
+                
             return embeddings
             
         except Exception as e:
             logger.error(f"Error encoding texts: {e}")
             raise e
+
+    def encode_as_list(
+        self, 
+        texts: Union[str, List[str]], 
+        **kwargs
+    ) -> List[List[float]]:
+        """
+        Encode texts and return as Python list.
+        Helper method for JSON serialization.
+        """
+        embeddings = self.encode(texts, **kwargs)
+        return embeddings.tolist()
     
     def encode_batch(
         self,
         texts: List[str],
         batch_size: Optional[int] = None,
-        show_progress: bool = True
+        show_progress: bool = False # Changed default to False for server env
     ) -> np.ndarray:
         """
-        Encode texts in batches with progress tracking.
-        
-        Args:
-            texts: List of texts
-            batch_size: Batch size
-            show_progress: Show progress bar
-            
-        Returns:
-            Numpy array of embeddings
+        Encode texts in batches.
         """
         return self.encode(
             texts=texts,
@@ -183,14 +217,6 @@ class EmbeddingService:
     ) -> np.ndarray:
         """
         Compute similarity between query and documents.
-        
-        Args:
-            query: Query text or embedding
-            documents: List of document texts or embeddings
-            top_k: Return only top k results (optional)
-            
-        Returns:
-            Similarity scores (dot product)
         """
         # Encode if needed
         if isinstance(query, str):
@@ -198,28 +224,36 @@ class EmbeddingService:
         else:
             query_emb = query
         
-        if isinstance(documents, list) and len(documents) > 0 and isinstance(documents[0], str):
-            doc_embs = self.encode(documents)
+        # Ensure query is 2D for matrix multiplication (1, dim)
+        if len(query_emb.shape) == 1:
+            query_emb = query_emb.reshape(1, -1)
+        
+        if isinstance(documents, list):
+            if len(documents) > 0 and isinstance(documents[0], str):
+                doc_embs = self.encode(documents)
+            else:
+                # Handle empty list or list of non-strings
+                if not documents:
+                    return np.array([])
+                doc_embs = np.array(documents)
         else:
             doc_embs = documents
-        
+            
         # Compute dot product similarity
         similarities = query_emb @ doc_embs.T
         
-        # Get top k if specified
-        if top_k is not None and top_k < len(similarities[0]):
-            top_indices = np.argsort(similarities[0])[::-1][:top_k]
-            return similarities[0][top_indices]
+        # Flatten result to 1D array of scores
+        scores = similarities[0]
         
-        return similarities[0]
+        # Get top k if specified
+        if top_k is not None and top_k < len(scores):
+            top_indices = np.argsort(scores)[::-1][:top_k]
+            return scores[top_indices]
+        
+        return scores
     
     def get_model_info(self) -> dict:
-        """
-        Get model information.
-        
-        Returns:
-            Dict with model details
-        """
+        """Get model information."""
         return {
             "model_name": self.model_name,
             "vector_dimension": self.vector_dimension,
@@ -231,16 +265,17 @@ class EmbeddingService:
 
 # Singleton instance for reuse
 _embedding_service_instance = None
+_service_lock = threading.Lock()
 
 def get_embedding_service(
-    model_name: str = "AITeamVN/Vietnamese_Embedding",
+    model_name: Optional[str] = None,
     **kwargs
 ) -> EmbeddingService:
     """
-    Get or create singleton EmbeddingService instance.
+    Get or create singleton EmbeddingService instance (Thread-safe).
     
     Args:
-        model_name: Model name
+        model_name: Model name (optional, overrides env)
         **kwargs: Additional arguments for EmbeddingService
         
     Returns:
@@ -249,6 +284,8 @@ def get_embedding_service(
     global _embedding_service_instance
     
     if _embedding_service_instance is None:
-        _embedding_service_instance = EmbeddingService(model_name=model_name, **kwargs)
+        with _service_lock:
+            if _embedding_service_instance is None: # Double-check locking
+                _embedding_service_instance = EmbeddingService(model_name=model_name, **kwargs)
     
     return _embedding_service_instance

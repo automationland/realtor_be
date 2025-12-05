@@ -7,7 +7,7 @@ import logging
 import os
 from typing import Dict, Any, Optional, List
 from dotenv import load_dotenv
-import google.generativeai as genai
+import numpy as np
 
 load_dotenv()
 
@@ -21,13 +21,14 @@ class SalesAgent:
     Handles conversation flow, intent routing, and response generation.
     """
     
-    def __init__(self, qdrant_service=None, embedding_service=None):
+    def __init__(self, qdrant_service=None, embedding_service=None, gemini_service=None):
         """
         Initialize Sales Agent.
         
         Args:
             qdrant_service: QdrantService instance for vector search
             embedding_service: EmbeddingService instance for text encoding
+            gemini_service: GeminiService instance for response generation
         """
         self.qdrant_service = qdrant_service
         
@@ -39,14 +40,14 @@ class SalesAgent:
         else:
             self.embedding_service = embedding_service
         
-        # Initialize Gemini
-        api_key = os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            logger.warning("GEMINI_API_KEY not found in environment")
+        # Initialize Gemini service
+        if gemini_service is None:
+            from services.gemini_service import get_gemini_service
+            self.gemini_service = get_gemini_service()
         else:
-            genai.configure(api_key=api_key)
-            self.model = genai.GenerativeModel('gemini-1.5-flash')
-            logger.info("Initialized Gemini model")
+            self.gemini_service = gemini_service
+        
+        # System prompt for the agent
         
         # System prompt for the agent
         self.system_prompt = """Bạn là một chuyên viên tư vấn bất động sản chuyên nghiệp tại Việt Nam.
@@ -68,7 +69,8 @@ Lưu ý:
 - Nếu không tìm thấy căn hộ phù hợp, đề xuất các lựa chọn gần nhất
 - Luôn trích dẫn nguồn thông tin (mã căn, tòa, tầng)
 """
-    
+    # Removed lazy loading property as we use GeminiService now
+
     def search_apartments(self, query: str, filters: Optional[Dict[str, Any]] = None, limit: int = 5) -> List[Dict[str, Any]]:
         """
         Search for apartments using vector search.
@@ -87,7 +89,25 @@ Lưu ý:
         
         try:
             # Generate query embedding
-            query_vector = self.embedding_service.encode(query)[0].tolist()
+            query_embedding = self.embedding_service.encode(query)
+            
+            # Validate embedding result
+            if isinstance(query_embedding, np.ndarray):
+                if query_embedding.size == 0:
+                    logger.warning("Embedding service returned empty array")
+                    return []
+                # Handle batch dimension if present
+                if query_embedding.ndim > 1:
+                    query_vector = query_embedding[0].tolist()
+                else:
+                    query_vector = query_embedding.tolist()
+            elif isinstance(query_embedding, list):
+                if not query_embedding:
+                    return []
+                query_vector = query_embedding[0] if isinstance(query_embedding[0], (list, float)) else query_embedding
+            else:
+                logger.error(f"Unexpected embedding type: {type(query_embedding)}")
+                return []
             
             # Build Qdrant filter if provided
             qdrant_filter = None
@@ -114,9 +134,12 @@ Lưu ý:
                 if conditions:
                     qdrant_filter = models.Filter(must=conditions)
             
+            # Get collection name from env
+            collection_name = os.getenv("QDRANT_COLLECTION", "real_estate_listings")
+            
             # Search
             results = self.qdrant_service.search(
-                collection_name="real_estate_listings",
+                collection_name=collection_name,
                 query_vector=query_vector,
                 limit=limit,
                 query_filter=qdrant_filter
@@ -150,9 +173,19 @@ Lưu ý:
             # Build prompt with context
             prompt_parts = [self.system_prompt, "\n\n"]
             
+            # Context management - limit number of apartments to fit token limit
+            # Simple heuristic: ~500 tokens per apartment info
+            MAX_CONTEXT_ITEMS = 3
+            
             if context and len(context) > 0:
+                # Sort by score if available
+                context.sort(key=lambda x: x.get('score', 0), reverse=True)
+                
+                # Truncate context
+                used_context = context[:MAX_CONTEXT_ITEMS]
+                
                 prompt_parts.append("THÔNG TIN CÁC CĂN HỘ LIÊN QUAN:\n")
-                for idx, apt in enumerate(context, 1):
+                for idx, apt in enumerate(used_context, 1):
                     apt_info = f"\nCăn {idx}:\n"
                     apt_info += f"- Mã căn: {apt.get('ma_can', 'N/A')}\n"
                     apt_info += f"- Tòa: {apt.get('toa', 'N/A')}, Tầng: {apt.get('tang', 'N/A')}\n"
@@ -186,9 +219,8 @@ Lưu ý:
             
             full_prompt = "".join(prompt_parts)
             
-            # Generate response
-            response = self.model.generate_content(full_prompt)
-            return response.text
+            # Generate response using GeminiService
+            return self.gemini_service.generate_content(full_prompt)
             
         except Exception as e:
             logger.error(f"Error generating response: {e}", exc_info=True)
