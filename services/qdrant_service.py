@@ -28,6 +28,7 @@ class QdrantService:
         """
         self.url = url or os.getenv("QDRANT_URL", "http://localhost:6333")
         self.api_key = api_key or os.getenv("QDRANT_API_KEY")
+        self.collection_name = os.getenv("QDRANT_COLLECTION", "real_estate_ai")
         self._client = None
 
     @property
@@ -129,6 +130,103 @@ class QdrantService:
             # Log warning instead of error for index creation issues as it's often non-critical
             logger.warning(f"Could not create index for {field_name} in {collection_name}: {e}")
 
+    def add_missing_indexes(self, collection_name: str):
+        """
+        Add missing indexes to existing collection.
+        Useful for upgrading existing collections.
+        """
+        logger.info(f"Adding missing indexes to collection '{collection_name}'")
+
+        # Define all required indexes
+        required_indexes = [
+            ('toa', models.PayloadSchemaType.KEYWORD),
+            ('tang', models.PayloadSchemaType.INTEGER),
+            ('so_phong_ngu', models.PayloadSchemaType.INTEGER),
+            ('nhu_cau', models.PayloadSchemaType.KEYWORD),
+            ('du_an', models.PayloadSchemaType.KEYWORD),
+            ('khu_vuc', models.PayloadSchemaType.KEYWORD),  # Index for location/district
+            ('gia_ban', models.PayloadSchemaType.INTEGER),
+            ('dien_tich', models.PayloadSchemaType.FLOAT),
+            ('text_representation', models.PayloadSchemaType.TEXT),
+        ]
+
+        for field_name, field_type in required_indexes:
+            try:
+                self.create_payload_index(collection_name, field_name, field_type)
+            except Exception as e:
+                logger.warning(f"Failed to add index for {field_name}: {e}")
+
+        logger.info(f"Finished adding indexes to '{collection_name}'")
+
+    def _enrich_record_with_location(self, record: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Enrich record with derived location information.
+        PRESERVES existing khu_vuc if already present in record.
+
+        Args:
+            record: Individual apartment record
+            data: Full data dict with metadata
+
+        Returns:
+            Enriched record with khu_vuc field
+        """
+        enriched = record.copy()
+
+        # IMPORTANT: Preserve existing khu_vuc if already set
+        if enriched.get('khu_vuc'):
+            logger.debug(f"Preserving existing khu_vuc: {enriched['khu_vuc']}")
+            return enriched
+
+        # Try to derive khu_vuc from filename
+        filename = data.get('source_file', '').lower()
+
+        # Location mapping based on filename patterns
+        location_mappings = {
+            'sky89': 'Quận 7',
+            'q7riverside': 'Quận 7',
+            'riverpanorama': 'Quận 7',
+            'q7': 'Quận 7',
+            'q.7': 'Quận 7',
+            'quận 7': 'Quận 7',
+            'q9': 'Quận 9',
+            'vinq9': 'Quận 9',
+            'thủ đức': 'Thủ Đức',
+            'thu duc': 'Thủ Đức',
+            'td': 'Thủ Đức',
+            'bình thạnh': 'Bình Thạnh',
+            'binh thanh': 'Bình Thạnh',
+            'bt': 'Bình Thạnh',
+            'gò vấp': 'Gò Vấp',
+            'go vap': 'Gò Vấp',
+            'gv': 'Gò Vấp',
+            'tân bình': 'Tân Bình',
+            'tan binh': 'Tân Bình',
+            'tb': 'Tân Bình',
+            'tân phú': 'Tân Phú',
+            'tan phu': 'Tân Phú',
+            'tp': 'Tân Phú',
+            'phú nhuận': 'Phú Nhuận',
+            'phu nhuan': 'Phú Nhuận',
+            'pn': 'Phú Nhuận',
+        }
+
+        # Extract location from filename
+        for pattern, location in location_mappings.items():
+            if pattern in filename:
+                enriched['khu_vuc'] = location
+                logger.debug(f"Derived khu_vuc '{location}' from filename: {filename}")
+                return enriched
+
+        # If no location found in filename, try to extract from project name
+        du_an = str(record.get('du_an', '')).lower()
+        for pattern, location in location_mappings.items():
+            if pattern in du_an:
+                enriched['khu_vuc'] = location
+                logger.debug(f"Derived khu_vuc '{location}' from du_an: {du_an}")
+                return enriched
+
+        return enriched
+
     def upload_from_json(self, json_path: str, collection_name: Optional[str] = None, embedding_model: Optional[Any] = None, batch_size: int = 100):
         """
         Upload apartment data from JSON file to Qdrant.
@@ -154,23 +252,32 @@ class QdrantService:
             logger.warning("ijson not found, falling back to standard json load")
         
         try:
+            # Load JSON data first
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+
+            if 'data' not in data or not isinstance(data['data'], list):
+                raise ValueError("Invalid JSON structure: missing 'data' array")
+
+            records = data['data']
+            total_records = len(records)
+            logger.info(f"Loaded {total_records} records from {json_path}")
+
             # Get collection name from env if not provided
-            if collection_name is None:
-                collection_name = os.getenv("QDRANT_COLLECTION", "real_estate_listings")
-                logger.info(f"Using collection from env: {collection_name}")
-            
+            target_collection = collection_name or self.collection_name
+
             # Initialize embedding service if not provided
             if embedding_model is None:
                 from .embedding_service import get_embedding_service
                 embedding_model = get_embedding_service()
                 logger.info(f"Using default embedding model: {embedding_model.model_name}")
-            
+
             # Get vector dimension from embedding model
             vector_size = embedding_model.vector_dimension
             
             # Create collection if not exists
-            self.create_collection_if_not_exists(collection_name, vector_size=vector_size)
-            
+            self.create_collection_if_not_exists(target_collection, vector_size=vector_size)
+
             # Create indexes for important fields
             important_fields = [
                 ('toa', models.PayloadSchemaType.KEYWORD),
@@ -178,10 +285,14 @@ class QdrantService:
                 ('so_phong_ngu', models.PayloadSchemaType.INTEGER),
                 ('nhu_cau', models.PayloadSchemaType.KEYWORD),
                 ('du_an', models.PayloadSchemaType.KEYWORD),
+                ('khu_vuc', models.PayloadSchemaType.KEYWORD),  # Index for location/district
+                ('gia_ban', models.PayloadSchemaType.INTEGER),  # For range filter
+                ('dien_tich', models.PayloadSchemaType.FLOAT),  # For range filter
+                ('text_representation', models.PayloadSchemaType.TEXT),  # For text search
             ]
             
             for field_name, field_type in important_fields:
-                self.create_payload_index(collection_name, field_name, field_type)
+                self.create_payload_index(target_collection, field_name, field_type)
             
             # Process records
             total_uploaded = 0
@@ -194,46 +305,46 @@ class QdrantService:
                 
                 # Add apartment code and location
                 if record.get('ma_can'):
-                    text_parts.append(f"Mã căn: {record['ma_can']}")
+                    text_parts.append(f"Ma can: {record['ma_can']}")
                 if record.get('toa'):
-                    text_parts.append(f"Tòa: {record['toa']}")
+                    text_parts.append(f"Toa: {record['toa']}")
                 if record.get('tang'):
-                    text_parts.append(f"Tầng: {record['tang']}")
-                
+                    text_parts.append(f"Tang: {record['tang']}")
+
                 # Add room info
                 if record.get('so_phong_ngu'):
-                    text_parts.append(f"{record['so_phong_ngu']} phòng ngủ")
+                    text_parts.append(f"{record['so_phong_ngu']} phong ngu")
                 if record.get('so_phong_wc'):
-                    text_parts.append(f"{record['so_phong_wc']} phòng WC")
-                
+                    text_parts.append(f"{record['so_phong_wc']} phong WC")
+
                 # Add area
                 if record.get('dien_tich'):
-                    text_parts.append(f"Diện tích: {record['dien_tich']} m²")
-                
+                    text_parts.append(f"Dien tich: {record['dien_tich']} m2")
+
                 # Add price
                 if record.get('gia_ban'):
                     price = record['gia_ban']
                     if isinstance(price, dict):
                         if price.get('min') and price.get('max'):
-                            text_parts.append(f"Giá: {price['min']//1000000}-{price['max']//1000000} triệu")
+                            text_parts.append(f"Gia: {price['min']//1000000}-{price['max']//1000000} trieu")
                         elif price.get('max'):
-                            text_parts.append(f"Giá: dưới {price['max']//1000000} triệu")
+                            text_parts.append(f"Gia: duoi {price['max']//1000000} trieu")
                     elif isinstance(price, (int, float)):
-                        text_parts.append(f"Giá: {price//1000000} triệu")
-                
+                        text_parts.append(f"Gia: {price//1000000} trieu")
+
                 # Add direction and view
                 if record.get('huong'):
-                    text_parts.append(f"Hướng: {record['huong']}")
+                    text_parts.append(f"Huong: {record['huong']}")
                 if record.get('view'):
                     text_parts.append(f"View: {record['view']}")
-                
+
                 # Add furniture status
                 if record.get('noi_that'):
-                    text_parts.append(f"Nội thất: {record['noi_that']}")
-                
+                    text_parts.append(f"Noi that: {record['noi_that']}")
+
                 # Add demand status
                 if record.get('nhu_cau'):
-                    text_parts.append(f"Nhu cầu: {record['nhu_cau']}")
+                    text_parts.append(f"Nhu cau: {record['nhu_cau']}")
                 
                 return ". ".join(text_parts)
 
@@ -248,7 +359,7 @@ class QdrantService:
                     text_rep = generate_text_representation(record)
                     record['text_representation'] = text_rep # Store in record for payload
                     texts_to_encode.append(text_rep)
-                
+
                 # 2. Batch encode
                 try:
                     vectors = embedding_model.encode_batch(texts_to_encode, batch_size=len(texts_to_encode), show_progress=False)
@@ -260,51 +371,33 @@ class QdrantService:
                 points = []
                 for i, record in enumerate(records_batch):
                     point_id = str(uuid.uuid4())
-                    
+
+                    # Enrich record with derived fields
+                    enriched_record = self._enrich_record_with_location(record, data)
+
                     # Sanitize payload (remove None values or very large fields if needed)
                     # For now, we keep it simple but ensure no complex objects that can't be serialized
-                    payload = {k: v for k, v in record.items() if v is not None}
-                    
+                    payload = {k: v for k, v in enriched_record.items() if v is not None}
+
                     point = PointStruct(
                         id=point_id,
                         vector=vectors[i].tolist(), # Convert numpy to list for Qdrant
                         payload=payload
                     )
                     points.append(point)
-                
+
                 # 4. Upsert batch
-                self.upsert_points(collection_name, points, wait=False)
+                self.upsert_points(target_collection, points, wait=False)
                 total_uploaded += len(points)
                 logger.info(f"Uploaded {total_uploaded} points...")
 
-            # Stream parsing
-            if HAS_IJSON:
-                logger.info(f"Streaming upload from {json_path} using ijson")
-                with open(json_path, 'rb') as f:
-                    for record in ijson.items(f, 'data.item'):
-                        total_records += 1
-                        current_batch_records.append(record)
-                        
-                        if len(current_batch_records) >= batch_size:
-                            process_batch(current_batch_records)
-                            current_batch_records = []
-            else:
-                logger.info(f"Standard upload from {json_path} (loading into memory)")
-                with open(json_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                
-                if 'data' not in data or not isinstance(data['data'], list):
-                    raise ValueError("Invalid JSON structure: missing 'data' array")
-                
-                records = data['data']
-                total_records = len(records)
-                
-                for record in records:
-                    current_batch_records.append(record)
-                    if len(current_batch_records) >= batch_size:
-                        process_batch(current_batch_records)
-                        current_batch_records = []
-            
+            # Process all records in batches
+            for record in records:
+                current_batch_records.append(record)
+                if len(current_batch_records) >= batch_size:
+                    process_batch(current_batch_records)
+                    current_batch_records = []
+
             # Process remaining records
             if current_batch_records:
                 process_batch(current_batch_records)

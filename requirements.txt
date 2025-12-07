@@ -10,6 +10,12 @@ qdrant-client
 sentence-transformers  # For Vietnamese_Embedding model
 torch  # Required by sentence-transformers
 
+# LangChain Core (pinned versions for compatibility)
+langchain==0.3.23
+langchain-core==0.3.80
+langchain-community==0.3.21
+langchain-google-genai==2.0.8  # Compatible with google-generativeai 0.8.x
+
 
 # Database
 pymongo
