@@ -80,9 +80,9 @@ class SlotExtraction(BaseModel):
     )
     
     # Specific apartment
-    ma_can_ho: Optional[str] = Field(
+    ma_can: Optional[str] = Field(
         None, 
-        description="Mã căn hộ cụ thể. VD: A1205, B-1803"
+        description="Mã căn hộ cụ thể. VD: A1205, SKY-7.07, B-1803"
     )
     
     # Booking
@@ -238,7 +238,7 @@ Output phải là JSON với format sau:
         "toa": "Tên tòa" | null,
         "property_type": "căn hộ | nhà phố | đất nền | biệt thự" | null,
         "transaction_type": "buy | rent" | null,
-        "ma_can_ho": "A1205" | null,
+        "ma_can": "SKY-7.07" | null,
         "thoi_gian": "15:00 ngày 14/11" | null,
         "sdt": "0901234567" | null,
         "chu_de": "giá | pháp lý | tiện ích" | null
@@ -295,6 +295,7 @@ def parse_nlu_response(response_text: str) -> NLUOutput:
             normalized_text=response_text[:100],
             reasoning=f"Parse error: {str(e)}"
         )
+
 
 
 

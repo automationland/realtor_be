@@ -71,7 +71,7 @@ class SlotFilters(BaseModel):
     tang: Optional[int] = None
     property_type: Optional[str] = None
     transaction_type: Optional[str] = None
-    ma_can_ho: Optional[str] = None
+    ma_can: Optional[str] = None
     
     class Config:
         extra = "allow"
@@ -184,6 +184,7 @@ class SessionStateResponse(BaseModel):
     """Response for session state query."""
     session_id: str
     state: SessionState
+
 
 
 

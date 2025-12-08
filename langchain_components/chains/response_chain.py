@@ -244,7 +244,7 @@ class ResponseGenerator:
         stm: ConversationSTM
     ) -> Dict[str, Any]:
         """Handle SHOW_DETAILS action."""
-        ma_can = decision.payload.get("ma_can_ho")
+        ma_can = decision.payload.get("ma_can")
         
         # Get apartment details
         doc = await self.retriever.get_by_ma_can(ma_can)
@@ -314,7 +314,7 @@ class ResponseGenerator:
         stm: ConversationSTM
     ) -> Dict[str, Any]:
         """Handle BOOK_APPOINTMENT action."""
-        ma_can = decision.payload.get("ma_can_ho")
+        ma_can = decision.payload.get("ma_can")
         thoi_gian = decision.payload.get("thoi_gian")
         sdt = decision.payload.get("sdt")
         

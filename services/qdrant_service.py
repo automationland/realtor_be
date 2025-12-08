@@ -139,6 +139,7 @@ class QdrantService:
 
         # Define all required indexes
         required_indexes = [
+            ('ma_can', models.PayloadSchemaType.KEYWORD),  # Index for exact match apartment code
             ('toa', models.PayloadSchemaType.KEYWORD),
             ('tang', models.PayloadSchemaType.INTEGER),
             ('so_phong_ngu', models.PayloadSchemaType.INTEGER),
@@ -280,6 +281,7 @@ class QdrantService:
 
             # Create indexes for important fields
             important_fields = [
+                ('ma_can', models.PayloadSchemaType.KEYWORD),  # Index for exact match apartment code
                 ('toa', models.PayloadSchemaType.KEYWORD),
                 ('tang', models.PayloadSchemaType.INTEGER),
                 ('so_phong_ngu', models.PayloadSchemaType.INTEGER),

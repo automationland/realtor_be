@@ -53,7 +53,7 @@ class STMSlots(BaseModel):
     transaction_type: Optional[str] = Field(None, description="buy hoặc rent")
     
     # Specific apartment (for show_details, book_appointment)
-    ma_can_ho: Optional[str] = Field(None, description="Mã căn hộ cụ thể")
+    ma_can: Optional[str] = Field(None, description="Mã căn hộ cụ thể. VD: SKY-7.07, A1205")
     
     # Booking info
     thoi_gian: Optional[str] = Field(None, description="Thời gian hẹn")
@@ -68,8 +68,8 @@ class STMState(BaseModel):
     dialog_state: str = Field(default="IDLE", description="IDLE, COLLECTING, PRESENTING, DETAIL, BOOKED, ANSWERED")
     missing_slots: List[str] = Field(default_factory=list)
     last_intent: Optional[str] = None
-    last_viewed: Optional[str] = Field(None, description="ma_can_ho của căn vừa xem")
-    last_booking: Optional[str] = Field(None, description="ma_can_ho của căn vừa đặt lịch")
+    last_viewed: Optional[str] = Field(None, description="ma_can của căn vừa xem")
+    last_booking: Optional[str] = Field(None, description="ma_can của căn vừa đặt lịch")
 
 
 class ConversationSTM:
@@ -252,8 +252,8 @@ class ConversationSTM:
         if slots.huong:
             filters["huong"] = slots.huong
         
-        if slots.ma_can_ho:
-            filters["ma_can"] = slots.ma_can_ho
+        if slots.ma_can:
+            filters["ma_can"] = slots.ma_can
         
         return filters
     

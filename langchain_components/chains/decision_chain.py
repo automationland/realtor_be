@@ -64,13 +64,13 @@ REQUIRED_SLOTS = {
         "optional": ["gia_ban_max", "so_phong_ngu", "dien_tich_min"]
     },
     "show_details": {
-        "required": ["ma_can_ho"]
+        "required": ["ma_can"]
     },
     "book_appointment": {
-        "required": ["ma_can_ho", "thoi_gian", "sdt"]
+        "required": ["ma_can", "thoi_gian", "sdt"]
     },
     "ask_question": {
-        "optional": ["chu_de", "du_an", "ma_can_ho"]  # Can infer from context
+        "optional": ["chu_de", "du_an", "ma_can"]  # Can infer from context
     },
     "general_chat": {
         # No requirements
@@ -87,7 +87,7 @@ SLOT_QUESTIONS = {
     "dien_tich_min": "Anh/chị muốn diện tích tối thiểu bao nhiêu m² ạ?",
     "dien_tich_max": "Anh/chị muốn diện tích tối đa bao nhiêu m² ạ?",
     "huong": "Anh/chị có yêu cầu về hướng nhà không ạ?",
-    "ma_can_ho": "Anh/chị muốn xem chi tiết căn nào ạ? Cho em xin mã căn.",
+    "ma_can": "Anh/chị muốn xem chi tiết căn nào ạ? Cho em xin mã căn (VD: SKY-7.07).",
     "thoi_gian": "Anh/chị muốn đặt lịch xem nhà vào thời gian nào ạ?",
     "sdt": "Anh/chị cho em xin số điện thoại để liên hệ ạ.",
     "chu_de": "Anh/chị muốn hỏi về vấn đề gì ạ? (giá, pháp lý, tiện ích...)",
@@ -101,7 +101,7 @@ SLOT_PRIORITY = [
     "gia_ban_max",  # Budget
     "so_phong_ngu", # Room count
     "dien_tich_min", # Area
-    "ma_can_ho",    # Specific apartment
+    "ma_can",       # Specific apartment
     "thoi_gian",    # Appointment time
     "sdt",          # Phone
 ]
@@ -231,7 +231,7 @@ class DecisionEngine:
         context: Dict[str, Any]
     ) -> DecisionOutput:
         """Handle show_details intent."""
-        ma_can = filters.get("ma_can") or filters.get("ma_can_ho")
+        ma_can = filters.get("ma_can")
         
         # Try to get from context if not in current filters
         if not ma_can:
@@ -241,14 +241,14 @@ class DecisionEngine:
             return DecisionOutput(
                 action=ActionType.ASK_SLOT,
                 payload={
-                    "slot": "ma_can_ho",
-                    "question": SLOT_QUESTIONS["ma_can_ho"]
+                    "slot": "ma_can",
+                    "question": SLOT_QUESTIONS["ma_can"]
                 }
             )
         
         return DecisionOutput(
             action=ActionType.SHOW_DETAILS,
-            payload={"ma_can_ho": ma_can}
+            payload={"ma_can": ma_can}
         )
     
     def _handle_book_appointment(
@@ -257,17 +257,17 @@ class DecisionEngine:
         context: Dict[str, Any]
     ) -> DecisionOutput:
         """Handle book_appointment intent."""
-        required = ["ma_can_ho", "thoi_gian", "sdt"]
+        required = ["ma_can", "thoi_gian", "sdt"]
         
         # Check what we have
-        ma_can = filters.get("ma_can") or filters.get("ma_can_ho") or context.get("last_viewed")
+        ma_can = filters.get("ma_can") or context.get("last_viewed")
         thoi_gian = filters.get("thoi_gian")
         sdt = filters.get("sdt")
         
         # Determine missing
         missing = []
         if not ma_can:
-            missing.append("ma_can_ho")
+            missing.append("ma_can")
         if not thoi_gian:
             missing.append("thoi_gian")
         if not sdt:
@@ -287,7 +287,7 @@ class DecisionEngine:
         return DecisionOutput(
             action=ActionType.BOOK_APPOINTMENT,
             payload={
-                "ma_can_ho": ma_can,
+                "ma_can": ma_can,
                 "thoi_gian": thoi_gian,
                 "sdt": sdt
             }
@@ -307,7 +307,7 @@ class DecisionEngine:
             payload={
                 "topic": filters.get("chu_de", "general"),
                 "du_an": filters.get("du_an"),
-                "ma_can_ho": filters.get("ma_can") or filters.get("ma_can_ho"),
+                "ma_can": filters.get("ma_can"),
                 "query": nlu_result.get("original_query", "")
             }
         )
@@ -343,6 +343,7 @@ def reset_decision_engine():
     """Reset decision engine (for testing)."""
     global _decision_engine
     _decision_engine = None
+
 
 
 

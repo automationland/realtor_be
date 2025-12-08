@@ -31,14 +31,14 @@ def extract_payload(intent: str, text: str) -> Dict[str, Any]:
         payload["huong"] = extract_direction(text)
 
     elif intent == "show_details":
-        payload["ma_can_ho"] = extract_apartment_code(text)
+        payload["ma_can"] = extract_apartment_code(text)
         import regex as re
 
         m = re.search(r"tòa\s+([a-zA-Z0-9]+)", text)
         payload["toa"] = m.group(1).upper() if m else None
 
     elif intent == "book_appointment":
-        payload["ma_can_ho"] = extract_apartment_code(text)
+        payload["ma_can"] = extract_apartment_code(text)
         payload["thoi_gian"] = extract_datetime(text)
         payload["sdt"] = extract_phone(text)
 
@@ -56,6 +56,6 @@ def extract_payload(intent: str, text: str) -> Dict[str, Any]:
             topic = "phi_quan_ly"
 
         payload["chu_de"] = topic
-        payload["ma_can_ho"] = extract_apartment_code(text)
+        payload["ma_can"] = extract_apartment_code(text)
 
     return payload
