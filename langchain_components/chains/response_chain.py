@@ -189,7 +189,7 @@ class ResponseGenerator:
         query: str, 
         stm: ConversationSTM
     ) -> Dict[str, Any]:
-        """Handle SEARCH_LISTINGS action."""
+        """Handle SEARCH_LISTINGS action with soft price filter fallback."""
         filters = decision.payload.get("filters", {})
         
         # Use STM filters if decision filters are empty
@@ -201,6 +201,16 @@ class ResponseGenerator:
         # Retrieve apartments (async)
         docs = await self.retriever.aretrieve(query, filters=filters)
         
+        # SOFT FILTER: If no results and has price filter, try without price
+        relaxed_filters = None
+        if not docs and (filters.get("gia_ban_min") or filters.get("gia_ban_max")):
+            relaxed_filters = {k: v for k, v in filters.items() 
+                              if k not in ("gia_ban_min", "gia_ban_max")}
+            
+            if relaxed_filters:
+                logger.info(f"No results with price filter, trying without price: {relaxed_filters}")
+                docs = await self.retriever.aretrieve(query, filters=relaxed_filters)
+        
         if not docs:
             return await self._handle_no_result(decision, query, stm)
         
@@ -209,6 +219,16 @@ class ResponseGenerator:
             f"**Căn {i+1}:**\n{doc.page_content}"
             for i, doc in enumerate(docs[:5])
         ])
+        
+        # Add note if price filter was relaxed
+        price_note = ""
+        if relaxed_filters is not None:
+            gia_min = filters.get("gia_ban_min")
+            gia_max = filters.get("gia_ban_max")
+            if gia_min and gia_max:
+                price_note = f"\n\n⚠️ **Lưu ý**: Không tìm thấy căn trong khoảng giá {gia_min/1e9:.1f}-{gia_max/1e9:.1f} tỷ. Em đang hiển thị các căn phù hợp tiêu chí khác (chưa có thông tin giá cụ thể)."
+            elif gia_max:
+                price_note = f"\n\n⚠️ **Lưu ý**: Không tìm thấy căn dưới {gia_max/1e9:.1f} tỷ. Em đang hiển thị các căn phù hợp tiêu chí khác."
         
         # Generate response via LLM
         prompt = SEARCH_RESULT_PROMPT.format(
@@ -219,6 +239,10 @@ class ResponseGenerator:
         
         response = await self.llm.ainvoke(prompt)
         response_text = response.content if hasattr(response, 'content') else str(response)
+        
+        # Append price note if applicable
+        if price_note:
+            response_text += price_note
         
         # Update STM
         stm.update_dialog_state("PRESENTING")
@@ -234,7 +258,8 @@ class ResponseGenerator:
         return {
             "messages": [{"type": "text", "content": response_text}],
             "apartments": apartments,
-            "session_update": stm.to_dict()
+            "session_update": stm.to_dict(),
+            "filter_relaxed": relaxed_filters is not None,
         }
     
     async def _handle_show_details(
