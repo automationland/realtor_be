@@ -420,6 +420,145 @@ class QdrantService:
             }
 
 
+    def search(
+        self,
+        query_text: Optional[str] = None,
+        query_vector: Optional[List[float]] = None,
+        limit: int = 5,
+        score_threshold: float = 0.5,
+        filters: Optional[Dict[str, Any]] = None,
+        collection_name: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """
+        Search for similar points in Qdrant.
+        
+        Args:
+            query_text: Text query (will be embedded using EmbeddingService if vector not provided)
+            query_vector: Optional pre-computed vector
+            limit: Max results
+            score_threshold: Min similarity score
+            filters: Metadata filters (dict of field->value or complex filter)
+            collection_name: Target collection
+            
+        Returns:
+            List of matches with payload and score
+        """
+        try:
+            target_collection = collection_name or self.collection_name
+            
+            # Prepare vector
+            vector = query_vector
+            if vector is None and query_text:
+                from services.embedding_service import get_embedding_service
+                emb_service = get_embedding_service()
+                vector = emb_service.encode(query_text).flatten().tolist()
+                
+            if vector is None:
+                raise ValueError("Must provide either query_text or query_vector")
+
+            # Prepare filters
+            query_filter = None
+            if filters:
+                # Convert simple dict to Qdrant Filter
+                # Note: This is a simplified filter builder. 
+                # For complex logic, pass a proper models.Filter object in `filters` if supported,
+                # or here we presume simple key-value matching or ranges
+                conditions = []
+                for key, value in filters.items():
+                    if isinstance(value, dict) and ('gt' in value or 'lt' in value or 'gte' in value or 'lte' in value):
+                        # Range filter
+                        conditions.append(models.FieldCondition(
+                            key=key,
+                            range=models.Range(**value)
+                        ))
+                    elif isinstance(value, list):
+                        # Match any (OR)
+                        conditions.append(models.FieldCondition(
+                            key=key,
+                            match=models.MatchAny(any=value)
+                        ))
+                    else:
+                        # Exact match
+                        conditions.append(models.FieldCondition(
+                            key=key,
+                            match=models.MatchValue(value=value)
+                        ))
+                
+                if conditions:
+                    query_filter = models.Filter(must=conditions)
+
+            # Execute search
+            results = self.client.search(
+                collection_name=target_collection,
+                query_vector=vector,
+                query_filter=query_filter,
+                limit=limit,
+                score_threshold=score_threshold,
+                with_payload=True
+            )
+            
+            # Format results
+            matches = []
+            for hit in results:
+                match = hit.payload
+                match['score'] = hit.score
+                match['id'] = hit.id
+                matches.append(match)
+                
+            return matches
+
+        except Exception as e:
+            logger.error(f"Search failed: {e}")
+            return []
+
+    def get_point(self, point_id: Union[str, int], collection_name: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """
+        Get a specific point by ID.
+        """
+        try:
+            target_collection = collection_name or self.collection_name
+            results = self.client.retrieve(
+                collection_name=target_collection,
+                ids=[point_id],
+                with_payload=True
+            )
+            
+            if results:
+                point = results[0]
+                data = point.payload
+                data['id'] = point.id
+                return data
+            return None
+            
+        except Exception as e:
+            logger.error(f"Get point failed: {e}")
+            return None
+
+    def scroll(self, limit: int = 10, offset: Optional[Union[str, int]] = None, collection_name: Optional[str] = None) -> List[Dict[str, Any]]:
+        """
+        Scroll through points (listing).
+        """
+        try:
+            target_collection = collection_name or self.collection_name
+            results, next_offset = self.client.scroll(
+                collection_name=target_collection,
+                limit=limit,
+                offset=offset,
+                with_payload=True
+            )
+            
+            items = []
+            for point in results:
+                data = point.payload
+                data['id'] = point.id
+                items.append(data)
+                
+            return items
+        except Exception as e:
+            logger.error(f"Scroll failed: {e}")
+            return []
+
+
 # Singleton instance
 _qdrant_service_instance = None
 

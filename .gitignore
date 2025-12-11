@@ -6,7 +6,7 @@
 # Upload folder - user data
 upload/
 
-tests/
+# tests/
 
 test_upload/
 
@@ -95,3 +95,4 @@ dmypy.json
 # Pyre
 .pyre/
 
+/tests

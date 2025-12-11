@@ -6,7 +6,7 @@ Real Estate AI Chatbot Backend
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-from routers.nlu_router import router as nlu_router
+
 import logging
 import sys
 
@@ -57,7 +57,7 @@ app.include_router(listings)
 app.include_router(admin)
 app.include_router(schedule)
 app.include_router(data_management)
-app.include_router(nlu_router)
+
 
 # Health check endpoint
 @app.get("/health")

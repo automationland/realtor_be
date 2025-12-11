@@ -23,7 +23,7 @@ from models.chat_schemas import (
     ResetSessionResponse,
     SessionStateResponse,
 )
-from langchain_components.agents.sales_agent_lc import get_sales_agent
+from agents.sales_agent import get_sales_agent
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
