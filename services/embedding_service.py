@@ -289,3 +289,4 @@ def get_embedding_service(
                 _embedding_service_instance = EmbeddingService(model_name=model_name, **kwargs)
     
     return _embedding_service_instance
+embedding_service = get_embedding_service()

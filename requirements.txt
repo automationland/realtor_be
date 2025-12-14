@@ -25,6 +25,7 @@ motor
 sqlalchemy
 psycopg2-binary # Driver cho PostgreSQL
 
+
 # Google APIs
 google-api-python-client
 google-auth-oauthlib

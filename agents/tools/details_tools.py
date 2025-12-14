@@ -1,6 +1,9 @@
 from langchain_core.tools import tool
 from typing import Dict, Any, List, Optional
-from services.qdrant_service import get_qdrant_service
+from qdrant_client import models
+
+from services.qdrant_service import qdrant_service
+from services.embedding_service import embedding_service
 
 @tool
 def get_listing_details(listing_id: str) -> str:
@@ -15,27 +18,24 @@ def get_listing_details(listing_id: str) -> str:
         Thông tin chi tiết đầy đủ của căn hộ.
     """
     try:
-        qdrant = get_qdrant_service()
+        # Search exact match using scroll
+        must_filters = [
+            models.FieldCondition(
+                key="ma_can",
+                match=models.MatchValue(value=listing_id)
+            )
+        ]
         
-        # Try to find by ID first (point ID)
-        # But usually users provide "Ma can" which is a payload field
-        # So we search by filter
-        results = qdrant.search(
-            query_vector=[0]*768, # Dummy vector, we rely on filter
-            filters={'ma_can': listing_id},
+        results, _ = qdrant_service.client.scroll(
+            collection_name=qdrant_service.collection_name,
+            scroll_filter=models.Filter(must=must_filters),
             limit=1
         )
 
         if not results:
-            # Fallback: exact ID match check if listing_id is a UUID (unlikely from user)
-            item = qdrant.get_point(listing_id)
-            if item:
-                results = [item]
-        
-        if not results:
             return f"Không tìm thấy thông tin căn hộ có mã: {listing_id}"
 
-        item = results[0]
+        item = results[0].payload
         
         # Format detailed response
         lines = [f"=== CHI TIẾT CĂN HỘ {item.get('ma_can')} ==="]
@@ -51,6 +51,10 @@ def get_listing_details(listing_id: str) -> str:
         if item.get('view'): lines.append(f"View: {item['view']}")
         if item.get('noi_that'): lines.append(f"Nội thất: {item['noi_that']}")
         if item.get('tien_ich'): lines.append(f"Tiện ích: {item['tien_ich']}")
+        if item.get('text_representation'): 
+             # Show a snippet of description if available
+             desc = item['text_representation']
+             lines.append(f"Mô tả: {desc[:200]}..." if len(desc) > 200 else f"Mô tả: {desc}")
         
         return "\n".join(lines)
 
@@ -69,42 +73,53 @@ def suggest_similar_listings(listing_id: str) -> str:
         Danh sách 3 căn hộ tương tự nhất.
     """
     try:
-        qdrant = get_qdrant_service()
+        # 1. Get original item with VECTOR
+        must_filters = [
+            models.FieldCondition(
+                key="ma_can",
+                match=models.MatchValue(value=listing_id)
+            )
+        ]
         
-        # 1. Get original item
-        results = qdrant.search(
-            query_vector=[0]*768, 
-            filters={'ma_can': listing_id},
-            limit=1
+        points, _ = qdrant_service.client.scroll(
+            collection_name=qdrant_service.collection_name,
+            scroll_filter=models.Filter(must=must_filters),
+            limit=1,
+            with_vectors=True
         )
         
-        if not results:
+        if not points:
             return "Không tìm thấy căn hộ gốc để gợi ý."
             
-        original = results[0]
-        original_id = original.get('id') # UUID in Qdrant
-
-        # 2. Recommendation search using ID
-        # Qdrant recommend API is ideal, but for now we use 'search' with positive ID if we had vector access
-        # Since we don't have direct vector access easily exposed in simple search method, 
-        # we will use the text representation of the original to find similar
+        source_point = points[0]
+        # In Qdrant, point.vector can be list or dict depending on config.
+        # Assuming simple internal vector here for now.
+        source_vector = source_point.vector
         
-        text_rep = original.get('text_representation', '')
-        if not text_rep:
-            # Fallback construct basic text
-            text_rep = f"{original.get('du_an')} {original.get('so_phong_ngu')}PN {original.get('khu_vuc')}"
+        if source_vector is None:
+             # Fallback if vector retrieval failed (rare if with_vectors=True)
+             # Re-encode text if available
+             text_rep = source_point.payload.get('text_representation')
+             if text_rep:
+                 source_vector = embedding_service.encode([text_rep])[0].tolist()
+             else:
+                 return "Không thể lấy vector của căn hộ gốc."
 
-        similar_items = qdrant.search(
-            query_text=text_rep,
+        # 2. Recommendation search using vector
+        results = qdrant_service.query_points(
+            collection_name=qdrant_service.collection_name,
+            query=source_vector,
             limit=4 # Get 4, exclude self
         )
         
         response_lines = [f"Các căn hộ tương tự {listing_id}:"]
         count = 0
-        for item in similar_items:
-            if item.get('ma_can') == listing_id:
+        for point in results.points:
+            # Exclude self by ID or ma_can
+            if point.id == source_point.id or point.payload.get('ma_can') == listing_id:
                 continue
                 
+            item = point.payload
             price = item.get('gia_ban', 0)
             price_str = f"{price / 1_000_000_000:.2f} tỷ" if price >= 1_000_000_000 else f"{price / 1_000_000:.0f} triệu"
             
@@ -136,29 +151,29 @@ def compare_listings(listing_ids: List[str]) -> str:
         return "Cần ít nhất 2 căn hộ để so sánh."
         
     try:
-        qdrant = get_qdrant_service()
         items = []
         
         # Get details for each item
         for lid in listing_ids:
-            # Try filter first
-            results = qdrant.search(
-                query_vector=[0]*768, 
-                filters={'ma_can': lid},
+            must_filters = [
+                models.FieldCondition(
+                    key="ma_can",
+                    match=models.MatchValue(value=lid)
+                )
+            ]
+            points, _ = qdrant_service.client.scroll(
+                collection_name=qdrant_service.collection_name,
+                scroll_filter=models.Filter(must=must_filters),
                 limit=1
             )
-            if results:
-                items.append(results[0])
-            else:
-                 # Fallback to get_point
-                item = qdrant.get_point(lid)
-                if item: items.append(item)
+            if points:
+                items.append(points[0].payload)
         
         if not items:
             return "Không tìm thấy thông tin các căn hộ yêu cầu."
 
         # Build comparison text
-        lines = ["=== SO HÁNH CĂN HỘ ==="]
+        lines = ["=== SO SÁNH CĂN HỘ ==="]
         
         # Header
         header = f"{'Gía bán':<15} | " + " | ".join([f"{item.get('ma_can', 'N/A'):<10}" for item in items])
@@ -186,4 +201,3 @@ def compare_listings(listing_ids: List[str]) -> str:
         return "\n".join(lines)
     except Exception as e:
         return f"Lỗi so sánh: {str(e)}"
-
