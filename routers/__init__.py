@@ -1,6 +1,7 @@
 """Routers"""
 
 # Import all routers for easy access
+from .auth import router as auth
 from .chat import router as chat
 from .listings import router as listings
 from .admin import router as admin

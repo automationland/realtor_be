@@ -1,5 +1,5 @@
 # requirements.txt
-
+bcrypt==3.2.0
 # FastAPI
 fastapi
 uvicorn[standard]

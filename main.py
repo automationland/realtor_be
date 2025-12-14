@@ -27,11 +27,9 @@ from core.database import engine
 from models import user as user_model  # Import để SQLAlchemy nhận diện được bảng User
 
 # --- IMPORT ROUTERS ---
-from routers.nlu_router import router as nlu_router
 # Lưu ý: Đảm bảo các file chat.py, listings.py... đã tồn tại trong thư mục routers
 # Nếu chưa có, hãy tạm thời comment lại để tránh lỗi.
-from routers import chat, listings, admin, schedule, data_management
-from routers import auth
+from routers import auth, chat, listings, admin, schedule, data_management
 
 # Lifespan context manager: Xử lý sự kiện khi Start/Stop server
 @asynccontextmanager
@@ -65,15 +63,14 @@ app.add_middleware(
 
 # --- INCLUDE ROUTERS ---
 # Auth Router (Quan trọng: phải trỏ vào biến router bên trong file auth)
-app.include_router(auth.router) 
+app.include_router(auth) 
 
 # Các router khác
-app.include_router(nlu_router)
-app.include_router(chat.router)         
-app.include_router(listings.router)     
-app.include_router(admin.router)        
-app.include_router(schedule.router)
-app.include_router(data_management.router)
+app.include_router(chat)         
+app.include_router(listings)     
+app.include_router(admin)        
+app.include_router(schedule)
+app.include_router(data_management)
 
 
 # Health check endpoint
