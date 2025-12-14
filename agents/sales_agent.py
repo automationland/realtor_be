@@ -1,13 +1,21 @@
 """
 Sales Agent - Main orchestrator for real estate chatbot
-Coordinates: NLU Pipeline → Intent Handlers → Services → Response
+Coordinates: LangChain Agent (LangGraph) -> Tool Calling -> Services
 """
 
 import logging
 import os
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Optional
 from dotenv import load_dotenv
-import numpy as np
+
+from langchain_google_genai import ChatGoogleGenerativeAI
+# Direct import as requested/verified
+from langchain.agents import create_agent 
+from langgraph.checkpoint.memory import MemorySaver
+from langchain_core.messages import SystemMessage
+
+# Import tools
+from agents.tools import get_tools_list
 
 load_dotenv()
 
@@ -17,247 +25,132 @@ logger.setLevel(logging.INFO)
 
 class SalesAgent:
     """
-    Sales Agent for Real Estate chatbot.
-    Handles conversation flow, intent routing, and response generation.
+    Sales Agent for Real Estate chatbot using LangChain create_agent (LangGraph backend).
+    Handles conversation flow via Tool Calling.
     """
     
     def __init__(self, qdrant_service=None, embedding_service=None, gemini_service=None):
         """
         Initialize Sales Agent.
-        
-        Args:
-            qdrant_service: QdrantService instance for vector search
-            embedding_service: EmbeddingService instance for text encoding
-            gemini_service: GeminiService instance for response generation
         """
-        self.qdrant_service = qdrant_service
+        # Tools
+        self.tools = get_tools_list()
         
-        # Initialize embedding service
-        if embedding_service is None:
-            from services.embedding_service import get_embedding_service
-            self.embedding_service = get_embedding_service()
-            logger.info(f"Using embedding model: {self.embedding_service.model_name}")
-        else:
-            self.embedding_service = embedding_service
+        # LLM
+        model_name = "gemini-2.5-flash" 
+        api_key = os.getenv("GEMINI_API_KEY")
         
-        # Initialize Gemini service
-        if gemini_service is None:
-            from services.gemini_service import get_gemini_service
-            self.gemini_service = get_gemini_service()
-        else:
-            self.gemini_service = gemini_service
+        self.llm = ChatGoogleGenerativeAI(
+            model=model_name,
+            google_api_key=api_key,
+            temperature=0,
+        )
         
-        # System prompt for the agent
-        
-        # System prompt for the agent
-        self.system_prompt = """Bạn là một chuyên viên tư vấn bất động sản chuyên nghiệp tại Việt Nam.
+        # System Prompt
+        self.raw_system_prompt = """Bạn là trợ lý AI tư vấn bất động sản chuyên nghiệp tại Việt Nam.
 
 Nhiệm vụ của bạn:
-- Tư vấn và giới thiệu các căn hộ phù hợp với nhu cầu khách hàng
-- Cung cấp thông tin chính xác về giá, diện tích, vị trí, tiện ích
-- Trả lời các câu hỏi về thủ tục mua bán, pháp lý
-- Hỗ trợ đặt lịch xem nhà
+- Phân tích yêu cầu của người dùng.
+- Quyết định tool phù hợp nhất để xử lý.
+- Không trả lời dựa trên suy đoán nếu cần dữ liệu → phải gọi tool.
+- Khi tool trả kết quả, hãy giải thích mạch lạc và đưa gợi ý thêm.
+- Khi user thiếu thông tin để gọi tool → hãy hỏi bổ sung.
 
-Phong cách giao tiếp:
-- Thân thiện, nhiệt tình nhưng chuyên nghiệp
-- Sử dụng tiếng Việt tự nhiên, dễ hiểu
-- Luôn hỏi thêm thông tin nếu khách hàng chưa cung cấp đủ (số phòng, ngân sách, vị trí...)
-- Đưa ra gợi ý cụ thể dựa trên dữ liệu có sẵn
+Nguyên tắc chọn tool:
+1. `search_listings`: Khi tìm căn theo tiêu chí (khu vực, giá, phòng ngủ...). Ví dụ: "Tìm căn 2PN dưới 3 tỷ".
+2. `get_listing_details`: Khi xem chi tiết theo ID hoặc ngữ cảnh cụ thể. Ví dụ: "Cho xem chi tiết căn TD-2210".
+3. `compare_listings`: Khi so sánh 2-3 căn. Ví dụ: "So sánh căn A và B".
+4. `suggest_similar_listings`: Khi muốn gợi ý căn giống. Ví dụ: "Tìm căn giống căn này".
+5. `book_appointment`: Khi đặt lịch xem nhà. Ví dụ: "Đặt lịch xem căn này sáng mai".
 
-Lưu ý:
-- KHÔNG bịa đặt thông tin không có trong dữ liệu
-- Nếu không tìm thấy căn hộ phù hợp, đề xuất các lựa chọn gần nhất
-- Luôn trích dẫn nguồn thông tin (mã căn, tòa, tầng)
+Tránh:
+- Không bịa đặt dữ liệu.
+- Không đưa số liệu nếu không có từ tool hoặc context.
 """
-    # Removed lazy loading property as we use GeminiService now
+        # Memory
+        self.checkpointer = MemorySaver()
+        
+        # Setup Agent
+        self._setup_agent()
 
-    def search_apartments(self, query: str, filters: Optional[Dict[str, Any]] = None, limit: int = 5) -> List[Dict[str, Any]]:
-        """
-        Search for apartments using vector search.
-        
-        Args:
-            query: Search query text
-            filters: Optional filters (e.g., price range, number of rooms)
-            limit: Maximum number of results
-            
-        Returns:
-            List of apartment records
-        """
-        if not self.qdrant_service:
-            logger.warning("QdrantService not initialized")
-            return []
-        
+    def _setup_agent(self):
+        """Setup Agent using create_agent"""
         try:
-            # Generate query embedding
-            query_embedding = self.embedding_service.encode(query)
-            
-            # Validate embedding result
-            if isinstance(query_embedding, np.ndarray):
-                if query_embedding.size == 0:
-                    logger.warning("Embedding service returned empty array")
-                    return []
-                # Handle batch dimension if present
-                if query_embedding.ndim > 1:
-                    query_vector = query_embedding[0].tolist()
-                else:
-                    query_vector = query_embedding.tolist()
-            elif isinstance(query_embedding, list):
-                if not query_embedding:
-                    return []
-                query_vector = query_embedding[0] if isinstance(query_embedding[0], (list, float)) else query_embedding
-            else:
-                logger.error(f"Unexpected embedding type: {type(query_embedding)}")
-                return []
-            
-            # Build Qdrant filter if provided
-            qdrant_filter = None
-            if filters:
-                from qdrant_client import models
-                conditions = []
-                
-                if 'so_phong_ngu' in filters:
-                    conditions.append(
-                        models.FieldCondition(
-                            key='so_phong_ngu',
-                            match=models.MatchValue(value=filters['so_phong_ngu'])
-                        )
-                    )
-                
-                if 'toa' in filters:
-                    conditions.append(
-                        models.FieldCondition(
-                            key='toa',
-                            match=models.MatchValue(value=filters['toa'])
-                        )
-                    )
-                
-                if conditions:
-                    qdrant_filter = models.Filter(must=conditions)
-            
-            # Get collection name from env
-            collection_name = os.getenv("QDRANT_COLLECTION", "real_estate_listings")
-            
-            # Search
-            results = self.qdrant_service.search(
-                collection_name=collection_name,
-                query_vector=query_vector,
-                limit=limit,
-                query_filter=qdrant_filter
+            # Using create_agent exactly as in docs
+            self.agent = create_agent(
+                model=self.llm,
+                tools=self.tools,
+                system_prompt=SystemMessage(content=self.raw_system_prompt),
+                checkpointer=self.checkpointer
             )
-            
-            # Extract payloads
-            apartments = []
-            for result in results:
-                apartment = result.payload
-                apartment['score'] = result.score
-                apartments.append(apartment)
-            
-            return apartments
-            
-        except Exception as e:
-            logger.error(f"Error searching apartments: {e}", exc_info=True)
-            return []
-    
-    def generate_response(self, user_message: str, context: Optional[List[Dict[str, Any]]] = None) -> str:
+        except TypeError as e:
+            # Fallback if system_prompt arg name differs in this version despite update
+            logger.error(f"Failed to create agent with system_prompt: {e}")
+            # Try 'prompt' or 'messages_modifier' as fallback strategies if needed
+            # But we expect this to work now.
+            raise e
+
+    async def process_message(self, message: str, session_id: str = "default") -> Dict[str, Any]:
         """
-        Generate response using Gemini with RAG context.
+        Process user message (API compatibility wrapper).
+        """
+        response_text = self.handle_message(message, session_id=session_id)
         
-        Args:
-            user_message: User's message
-            context: Optional list of relevant apartments from search
-            
-        Returns:
-            Generated response
-        """
-        try:
-            # Build prompt with context
-            prompt_parts = [self.system_prompt, "\n\n"]
-            
-            # Context management - limit number of apartments to fit token limit
-            # Simple heuristic: ~500 tokens per apartment info
-            MAX_CONTEXT_ITEMS = 3
-            
-            if context and len(context) > 0:
-                # Sort by score if available
-                context.sort(key=lambda x: x.get('score', 0), reverse=True)
-                
-                # Truncate context
-                used_context = context[:MAX_CONTEXT_ITEMS]
-                
-                prompt_parts.append("THÔNG TIN CÁC CĂN HỘ LIÊN QUAN:\n")
-                for idx, apt in enumerate(used_context, 1):
-                    apt_info = f"\nCăn {idx}:\n"
-                    apt_info += f"- Mã căn: {apt.get('ma_can', 'N/A')}\n"
-                    apt_info += f"- Tòa: {apt.get('toa', 'N/A')}, Tầng: {apt.get('tang', 'N/A')}\n"
-                    apt_info += f"- Số phòng ngủ: {apt.get('so_phong_ngu', 'N/A')}\n"
-                    apt_info += f"- Diện tích: {apt.get('dien_tich', 'N/A')} m²\n"
-                    
-                    if apt.get('gia_ban'):
-                        price = apt['gia_ban']
-                        if isinstance(price, (int, float)):
-                            apt_info += f"- Giá: {price//1000000:,.0f} triệu VNĐ\n"
-                        elif isinstance(price, dict):
-                            apt_info += f"- Giá: {price.get('min', 0)//1000000:,.0f} - {price.get('max', 0)//1000000:,.0f} triệu VNĐ\n"
-                    
-                    if apt.get('huong'):
-                        apt_info += f"- Hướng: {apt['huong']}\n"
-                    if apt.get('view'):
-                        apt_info += f"- View: {apt['view']}\n"
-                    if apt.get('noi_that'):
-                        apt_info += f"- Nội thất: {apt['noi_that']}\n"
-                    if apt.get('nhu_cau'):
-                        apt_info += f"- Tình trạng: {apt['nhu_cau']}\n"
-                    
-                    prompt_parts.append(apt_info)
-                
-                prompt_parts.append("\n")
-            else:
-                prompt_parts.append("(Không tìm thấy căn hộ phù hợp trong cơ sở dữ liệu)\n\n")
-            
-            prompt_parts.append(f"KHÁCH HÀNG: {user_message}\n\n")
-            prompt_parts.append("TƯ VẤN VIÊN:")
-            
-            full_prompt = "".join(prompt_parts)
-            
-            # Generate response using GeminiService
-            return self.gemini_service.generate_content(full_prompt)
-            
-        except Exception as e:
-            logger.error(f"Error generating response: {e}", exc_info=True)
-            return "Xin lỗi, tôi gặp sự cố khi xử lý yêu cầu của bạn. Vui lòng thử lại."
-    
-    def handle_message(self, user_message: str, intent: Optional[str] = None, payload: Optional[Dict[str, Any]] = None) -> str:
+        return {
+            "messages": [{
+                "type": "text",
+                "content": response_text
+            }],
+            "apartments": [], 
+            "session_update": {
+                "dialog_state": "IDLE"
+            },
+            "debug": {}
+        }
+
+    def handle_message(self, user_message: str, session_id: str = "default", intent: Optional[str] = None, payload: Optional[Dict[str, Any]] = None) -> str:
         """
         Main handler for user messages.
-        
-        Args:
-            user_message: User's message
-            intent: Detected intent (from NLU)
-            payload: Extracted payload (from NLU)
-            
-        Returns:
-            Response message
         """
         try:
-            # If intent is search_apartment, perform search
-            if intent == "search_apartment" and payload:
-                filters = {}
-                
-                if payload.get('so_phong_ngu'):
-                    filters['so_phong_ngu'] = payload['so_phong_ngu']
-                
-                if payload.get('toa'):
-                    filters['toa'] = payload['toa']
-                
-                # Search for apartments
-                apartments = self.search_apartments(user_message, filters=filters, limit=5)
-                
-                # Generate response with context
-                return self.generate_response(user_message, context=apartments)
+            config = {"configurable": {"thread_id": session_id}}
             
-            # For other intents or general conversation
-            return self.generate_response(user_message)
+            # Invoke agent
+            response = self.agent.invoke(
+                {"messages": [{"role": "user", "content": user_message}]},
+                config=config
+            )
+            
+            # Extract output
+            # LangGraph/create_agent returns state['messages'] list
+            if response and "messages" in response and len(response["messages"]) > 0:
+                last_msg = response["messages"][-1]
+                content = last_msg.content
+                if isinstance(content, list):
+                    # Handle multimodal/block content (e.g. from Anthropic/Google)
+                    text_parts = [block.get("text", "") for block in content if block.get("type") == "text"]
+                    return "".join(text_parts)
+                return content
+                
+            return "Xin lỗi, tôi không nhận được phản hồi từ hệ thống."
             
         except Exception as e:
             logger.error(f"Error handling message: {e}", exc_info=True)
-            return "Xin lỗi, tôi gặp sự cố khi xử lý yêu cầu của bạn. Vui lòng thử lại."
+            return f"Xin lỗi, có lỗi xảy ra: {str(e)}"
+
+    def reset_session(self, session_id: str):
+        pass 
+    
+    def get_session_state(self, session_id: str) -> Dict[str, Any]:
+        return {}
+    
+    async def quick_response(self, message: str, session_id: str = "default") -> str:
+        return self.handle_message(message, session_id=session_id)
+
+# Singleton
+_agent_instance = None
+def get_sales_agent():
+    global _agent_instance
+    if _agent_instance is None:
+        _agent_instance = SalesAgent()
+    return _agent_instance

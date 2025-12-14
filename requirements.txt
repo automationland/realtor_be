@@ -10,12 +10,21 @@ qdrant-client
 sentence-transformers  # For Vietnamese_Embedding model
 torch  # Required by sentence-transformers
 
+# LangChain Core (pinned versions for compatibility)
+# LangChain Core (latest for create_agent support)
+langchain
+langchain-core
+langchain-community
+langchain-google-genai
+langgraph
+
 
 # Database
 pymongo
 motor
 sqlalchemy
 psycopg2-binary # Driver cho PostgreSQL
+
 
 # Google APIs
 google-api-python-client

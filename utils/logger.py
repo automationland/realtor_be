@@ -17,6 +17,7 @@ def get_logger(name: str) -> logging.Logger:
         return logger
         
     logger.setLevel(logging.INFO)
+    logger.propagate = False  # Tắt propagation để tránh duplicate log
 
     formatter = logging.Formatter(
         '%(asctime)s - %(name)s - %(levelname)s - %(message)s'

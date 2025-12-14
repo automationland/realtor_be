@@ -330,7 +330,7 @@ class DataService:
             'gia_thue': ['giá thuê', 'gia thue', 'rental', 'rent'],
             'ghi_chu': ['ghi chú', 'ghi chu', 'note', 'remark', 'pass', 'comment', 'lưu ý', 'luu y'],
             'du_an': ['dự án', 'du an', 'project'],
-            'phan_khu': ['phân khu', 'phan khu', 'phase', 'khu'],
+            'khu_vuc': ['khu vực', 'khu vuc', 'phân khu', 'phan khu', 'phase', 'khu', 'quận', 'quan', 'district', 'area'],
             'chi_ranh': ['chi ranh', 'zone', 'vùng'],
             'ngay_bat_dau': ['ngày bắt đầu', 'ngay bat dau', 'start date'],
             'ngay_ket_thuc': ['ngày kết thúc', 'ngay ket thuc', 'end date'],
@@ -534,12 +534,12 @@ class DataService:
     
     def _convert_price(self, value: Any) -> Any:
         """
-        Convert price from triệu/tỷ to VND
+        Convert price from triệu/tỷ to VND (always returns simple integer)
         
         Examples:
-        - 4000 -> 4,000,000,000 (4 tỷ)
+        - 4000 -> 4,000,000,000 (4 tỷ = 4000 triệu)
         - "3900" -> 3,900,000,000
-        - "15-16" -> {"min": 15000000, "max": 16000000}
+        - "15-16" -> 16,000,000 (takes max value for ranges)
         - "8,5" -> 8,500,000
         """
         if isinstance(value, (int, float)):
@@ -573,16 +573,8 @@ class DataService:
         if not converted:
             return None
         
-        # If single value, return as int
-        if len(converted) == 1:
-            return converted[0]
-        
-        # If range (e.g., "15-16"), return min/max
-        return {
-            "min": min(converted),
-            "max": max(converted),
-            "unit": "VND"
-        }
+        # Always return simple integer (max value for ranges)
+        return max(converted)
     
     def _convert_area(self, value: Any) -> Optional[float]:
         """

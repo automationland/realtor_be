@@ -1,15 +1,22 @@
+"""
+Qdrant Service - Handle vector database operations
+Refactored to use query_points and Project Settings
+"""
 import logging
 import os
-from dotenv import load_dotenv
-load_dotenv()   
+import uuid
+import json
 from typing import List, Dict, Any, Optional, Union
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.models import Distance, VectorParams, PointStruct
 
+# Fix imports to match project structure
+from config import settings
+from utils.logger import get_logger
+from services.embedding_service import embedding_service
 
-# Configure logger
-logger = logging.getLogger("qdrant_service")
-logger.setLevel(logging.INFO)
+# Initialize Logger
+logger = get_logger("qdrant_service")
 
 class QdrantService:
     """
@@ -17,49 +24,27 @@ class QdrantService:
     Handles collection management, point upsertion, and searching.
     """
 
-    def __init__(self, url: Optional[str] = None, api_key: Optional[str] = None):
-        """
-        Initialize Qdrant service configuration.
-        Note: Client is initialized lazily on first use.
-        
-        Args:
-            url: Qdrant URL (default: from env QDRANT_URL or http://localhost:6333)
-            api_key: API key for Qdrant Cloud (default: from env QDRANT_API_KEY)
-        """
-        self.url = url or os.getenv("QDRANT_URL", "http://localhost:6333")
-        self.api_key = api_key or os.getenv("QDRANT_API_KEY")
-        self._client = None
+    def __init__(self):
+        """Initialize Qdrant client"""
+        # Load from settings.QDRANT_CONFIG
+        self.url = settings.QDRANT_CONFIG.get("url", "http://localhost:6333")
+        self.api_key = settings.QDRANT_CONFIG.get("api_key")
+        self.collection_name = settings.QDRANT_CONFIG.get("collection_name", "real_estate_ai")
 
-    @property
-    def client(self) -> QdrantClient:
-        """Lazy load Qdrant client."""
-        if self._client is None:
-            self._initialize_client()
-        return self._client
-
-    def _initialize_client(self):
-        """Initialize Qdrant client connection."""
         try:
-            # Increase timeout for large uploads (default is 5 seconds)
-            self._client = QdrantClient(
+            # Increase timeout for large uploads
+            self.client = QdrantClient(
                 url=self.url, 
                 api_key=self.api_key,
-                timeout=60  # 60 seconds timeout
+                timeout=60
             )
-            logger.info(f"✓ Connected to Qdrant at {self.url}")
+            logger.info(f"Connected to Qdrant at {self.url}")
         except Exception as e:
             logger.error(f"Failed to connect to Qdrant: {e}")
             raise e
 
     def create_collection_if_not_exists(self, collection_name: str, vector_size: int = 768, distance: Distance = Distance.COSINE):
-        """
-        Create a collection if it doesn't exist.
-        
-        Args:
-            collection_name: Name of the collection
-            vector_size: Dimension of the vectors (default: 768 for mpnet-base)
-            distance: Distance metric (default: Cosine)
-        """
+        """Create a collection if it doesn't exist"""
         try:
             collections = self.client.get_collections()
             exists = any(c.name == collection_name for c in collections.collections)
@@ -71,54 +56,46 @@ class QdrantService:
                 )
                 logger.info(f"Created collection '{collection_name}' with vector size {vector_size}")
             else:
-                # Validate existing collection vector size
-                collection_info = self.client.get_collection(collection_name)
-                if collection_info.config.params.vectors.size != vector_size:
-                    logger.warning(
-                        f"Collection '{collection_name}' exists but has vector size "
-                        f"{collection_info.config.params.vectors.size}, expected {vector_size}. "
-                        "This might cause upsert errors."
-                    )
                 logger.info(f"Collection '{collection_name}' already exists")
         except Exception as e:
             logger.error(f"Error creating collection {collection_name}: {e}")
             raise e
 
-    def upsert_points(self, collection_name: str, points: List[PointStruct], wait: bool = False):
-        """
-        Upsert points (vectors + payload) into the collection.
-        
-        Args:
-            collection_name: Target collection
-            points: List of PointStruct objects
-            wait: Whether to wait for the operation to complete (default: False for performance)
-        """
+    def upsert_points(self, collection_name: str, points: List[PointStruct]):
+        """Upsert points (vectors + payload) into the collection"""
         try:
             operation_info = self.client.upsert(
                 collection_name=collection_name,
-                wait=wait,
+                wait=True,
                 points=points
             )
-            status = operation_info.status if hasattr(operation_info, 'status') else 'unknown'
-            logger.info(f"Upserted {len(points)} points to '{collection_name}'. Status: {status}")
+            logger.info(f"Upserted {len(points)} points to '{collection_name}'. Status: {operation_info.status}")
             return operation_info
         except Exception as e:
             logger.error(f"Error upserting points to {collection_name}: {e}")
             raise e
 
-    def create_payload_index(self, collection_name: str, field_name: str, field_schema: Optional[models.PayloadSchemaType] = None):
+    def query_points(self, collection_name: str, query: List[float], limit: int = 10, query_filter: Optional[models.Filter] = None, with_payload: bool = True) -> models.QueryResponse:
         """
-        Create an index for a payload field to optimize filtering.
-        Checks if index already exists to avoid errors.
+        Search using query_points API (more flexible)
         """
         try:
-            # Check if index exists (this is a bit tricky with Qdrant API, usually just try/except is fine, 
-            # but we can check collection info)
-            collection_info = self.client.get_collection(collection_name)
-            if field_name in collection_info.payload_schema:
-                logger.info(f"Index for field '{field_name}' already exists in '{collection_name}'")
-                return
+            results = self.client.query_points(
+                collection_name=collection_name,
+                query=query,
+                query_filter=query_filter,
+                limit=limit,
+                with_payload=with_payload,
+                # using="default" 
+            )
+            return results
+        except Exception as e:
+            logger.error(f"Error querying points in {collection_name}: {e}")
+            raise e
 
+    def create_payload_index(self, collection_name: str, field_name: str, field_schema: Optional[models.PayloadSchemaType] = None):
+        """Create an index for a payload field"""
+        try:
             self.client.create_payload_index(
                 collection_name=collection_name,
                 field_name=field_name,
@@ -126,50 +103,93 @@ class QdrantService:
             )
             logger.info(f"Created index for field '{field_name}' in '{collection_name}'")
         except Exception as e:
-            # Log warning instead of error for index creation issues as it's often non-critical
-            logger.warning(f"Could not create index for {field_name} in {collection_name}: {e}")
+            logger.error(f"Error creating index for {field_name} in {collection_name}: {e}")
+            raise e
 
-    def upload_from_json(self, json_path: str, collection_name: Optional[str] = None, embedding_model: Optional[Any] = None, batch_size: int = 100):
+    def _enrich_record_with_location(self, record: Dict[str, Any], data: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Enrich record with derived location information.
+        PRESERVES existing khu_vuc if already present in record.
+        """
+        enriched = record.copy()
+
+        # IMPORTANT: Preserve existing khu_vuc if already set
+        if enriched.get('khu_vuc'):
+            return enriched
+
+        # Try to derive khu_vuc from filename
+        filename = data.get('source_file', '').lower()
+
+        # Location mapping based on filename patterns
+        location_mappings = {
+            'sky89': 'Quận 7',
+            'q7riverside': 'Quận 7',
+            'riverpanorama': 'Quận 7',
+            'q7': 'Quận 7',
+            'q.7': 'Quận 7',
+            'quận 7': 'Quận 7',
+            'q9': 'Quận 9',
+            'vinq9': 'Quận 9',
+            'thủ đức': 'Thủ Đức',
+            'thu duc': 'Thủ Đức',
+            'td': 'Thủ Đức',
+            'bình thạnh': 'Bình Thạnh',
+            'binh thanh': 'Bình Thạnh',
+            'bt': 'Bình Thạnh',
+            'gò vấp': 'Gò Vấp',
+            'go vap': 'Gò Vấp',
+            'gv': 'Gò Vấp',
+            'tân bình': 'Tân Bình',
+            'tan binh': 'Tân Bình',
+            'tb': 'Tân Bình',
+            'tân phú': 'Tân Phú',
+            'tan phu': 'Tân Phú',
+            'tp': 'Tân Phú',
+            'phú nhuận': 'Phú Nhuận',
+            'phu nhuan': 'Phú Nhuận',
+            'pn': 'Phú Nhuận',
+        }
+
+        # Extract location from filename
+        for pattern, location in location_mappings.items():
+            if pattern in filename:
+                enriched['khu_vuc'] = location
+                logger.debug(f"Derived khu_vuc '{location}' from filename: {filename}")
+                return enriched
+
+        # If no location found in filename, try to extract from project name
+        du_an = str(record.get('du_an', '')).lower()
+        for pattern, location in location_mappings.items():
+            if pattern in du_an:
+                enriched['khu_vuc'] = location
+                logger.debug(f"Derived khu_vuc '{location}' from du_an: {du_an}")
+                return enriched
+
+        return enriched
+
+    def upload_from_json(self, json_path: str, collection_name: Optional[str] = None):
         """
         Upload apartment data from JSON file to Qdrant.
-        Uses batch encoding for performance.
-        
-        Args:
-            json_path: Path to JSON file (output from data_service.py)
-            collection_name: Target collection name (default: from env QDRANT_COLLECTION)
-            embedding_model: Optional embedding model (if None, uses default from EmbeddingService)
-            batch_size: Number of records to process in one batch (default: 100)
-        
-        Returns:
-            Dict with upload statistics
         """
-        import json
-        from pathlib import Path
-        import uuid
         try:
-            import ijson
-            HAS_IJSON = True
-        except ImportError:
-            HAS_IJSON = False
-            logger.warning("ijson not found, falling back to standard json load")
-        
-        try:
-            # Get collection name from env if not provided
-            if collection_name is None:
-                collection_name = os.getenv("QDRANT_COLLECTION", "real_estate_listings")
-                logger.info(f"Using collection from env: {collection_name}")
+            # Load JSON data
+            with open(json_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
             
-            # Initialize embedding service if not provided
-            if embedding_model is None:
-                from .embedding_service import get_embedding_service
-                embedding_model = get_embedding_service()
-                logger.info(f"Using default embedding model: {embedding_model.model_name}")
+            if 'data' not in data or not isinstance(data['data'], list):
+                raise ValueError("Invalid JSON structure: missing 'data' array")
             
-            # Get vector dimension from embedding model
-            vector_size = embedding_model.vector_dimension
+            records = data['data']
+            logger.info(f"Loaded {len(records)} records from {json_path}")
+            
+            # Use configured collection if not provided
+            target_collection = collection_name or self.collection_name
+            
+            # Get vector dimension from embedding service
+            vector_size = embedding_service.vector_dimension
             
             # Create collection if not exists
-            self.create_collection_if_not_exists(collection_name, vector_size=vector_size)
+            self.create_collection_if_not_exists(target_collection, vector_size=vector_size)
             
             # Create indexes for important fields
             important_fields = [
@@ -178,39 +198,33 @@ class QdrantService:
                 ('so_phong_ngu', models.PayloadSchemaType.INTEGER),
                 ('nhu_cau', models.PayloadSchemaType.KEYWORD),
                 ('du_an', models.PayloadSchemaType.KEYWORD),
+                ('gia_ban', models.PayloadSchemaType.INTEGER), # For range filter
+                ('dien_tich', models.PayloadSchemaType.FLOAT), # For range filter
+                ('khu_vuc', models.PayloadSchemaType.KEYWORD), # Indexed for location
             ]
             
             for field_name, field_type in important_fields:
-                self.create_payload_index(collection_name, field_name, field_type)
+                try:
+                    self.create_payload_index(target_collection, field_name, field_type)
+                except Exception as e:
+                    logger.warning(f"Could not create index for {field_name}: {e}")
             
-            # Process records
-            total_uploaded = 0
-            current_batch_records = []
-            total_records = 0
-            
-            def generate_text_representation(record):
+            # Prepare points for upload
+            points = []
+            for idx, raw_record in enumerate(records):
+                # Enrich record
+                record = self._enrich_record_with_location(raw_record, data)
+
                 # Generate text representation for embedding
                 text_parts = []
                 
-                # Add apartment code and location
-                if record.get('ma_can'):
-                    text_parts.append(f"Mã căn: {record['ma_can']}")
-                if record.get('toa'):
-                    text_parts.append(f"Tòa: {record['toa']}")
-                if record.get('tang'):
-                    text_parts.append(f"Tầng: {record['tang']}")
+                if record.get('ma_can'): text_parts.append(f"Mã căn: {record['ma_can']}")
+                if record.get('toa'): text_parts.append(f"Tòa: {record['toa']}")
+                if record.get('tang'): text_parts.append(f"Tầng: {record['tang']}")
+                if record.get('so_phong_ngu'): text_parts.append(f"{record['so_phong_ngu']} phòng ngủ")
+                if record.get('so_phong_wc'): text_parts.append(f"{record['so_phong_wc']} phòng WC")
+                if record.get('dien_tich'): text_parts.append(f"Diện tích: {record['dien_tich']} m²")
                 
-                # Add room info
-                if record.get('so_phong_ngu'):
-                    text_parts.append(f"{record['so_phong_ngu']} phòng ngủ")
-                if record.get('so_phong_wc'):
-                    text_parts.append(f"{record['so_phong_wc']} phòng WC")
-                
-                # Add area
-                if record.get('dien_tich'):
-                    text_parts.append(f"Diện tích: {record['dien_tich']} m²")
-                
-                # Add price
                 if record.get('gia_ban'):
                     price = record['gia_ban']
                     if isinstance(price, dict):
@@ -221,100 +235,46 @@ class QdrantService:
                     elif isinstance(price, (int, float)):
                         text_parts.append(f"Giá: {price//1000000} triệu")
                 
-                # Add direction and view
-                if record.get('huong'):
-                    text_parts.append(f"Hướng: {record['huong']}")
-                if record.get('view'):
-                    text_parts.append(f"View: {record['view']}")
+                if record.get('huong'): text_parts.append(f"Hướng: {record['huong']}")
+                if record.get('view'): text_parts.append(f"View: {record['view']}")
+                if record.get('noi_that'): text_parts.append(f"Nội thất: {record['noi_that']}")
+                if record.get('nhu_cau'): text_parts.append(f"Nhu cầu: {record['nhu_cau']}")
                 
-                # Add furniture status
-                if record.get('noi_that'):
-                    text_parts.append(f"Nội thất: {record['noi_that']}")
+                text_representation = ". ".join(text_parts)
                 
-                # Add demand status
-                if record.get('nhu_cau'):
-                    text_parts.append(f"Nhu cầu: {record['nhu_cau']}")
+                # Generate embedding
+                vector = embedding_service.encode([text_representation])[0].tolist()
                 
-                return ". ".join(text_parts)
-
-            def process_batch(records_batch):
-                nonlocal total_uploaded
-                if not records_batch:
-                    return
-
-                # 1. Prepare texts for batch encoding
-                texts_to_encode = []
-                for record in records_batch:
-                    text_rep = generate_text_representation(record)
-                    record['text_representation'] = text_rep # Store in record for payload
-                    texts_to_encode.append(text_rep)
-                
-                # 2. Batch encode
-                try:
-                    vectors = embedding_model.encode_batch(texts_to_encode, batch_size=len(texts_to_encode), show_progress=False)
-                except Exception as e:
-                    logger.error(f"Error encoding batch: {e}")
-                    return
-
-                # 3. Create PointStructs
-                points = []
-                for i, record in enumerate(records_batch):
-                    point_id = str(uuid.uuid4())
-                    
-                    # Sanitize payload (remove None values or very large fields if needed)
-                    # For now, we keep it simple but ensure no complex objects that can't be serialized
-                    payload = {k: v for k, v in record.items() if v is not None}
-                    
-                    point = PointStruct(
-                        id=point_id,
-                        vector=vectors[i].tolist(), # Convert numpy to list for Qdrant
-                        payload=payload
-                    )
-                    points.append(point)
-                
-                # 4. Upsert batch
-                self.upsert_points(collection_name, points, wait=False)
-                total_uploaded += len(points)
-                logger.info(f"Uploaded {total_uploaded} points...")
-
-            # Stream parsing
-            if HAS_IJSON:
-                logger.info(f"Streaming upload from {json_path} using ijson")
-                with open(json_path, 'rb') as f:
-                    for record in ijson.items(f, 'data.item'):
-                        total_records += 1
-                        current_batch_records.append(record)
-                        
-                        if len(current_batch_records) >= batch_size:
-                            process_batch(current_batch_records)
-                            current_batch_records = []
-            else:
-                logger.info(f"Standard upload from {json_path} (loading into memory)")
-                with open(json_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                
-                if 'data' not in data or not isinstance(data['data'], list):
-                    raise ValueError("Invalid JSON structure: missing 'data' array")
-                
-                records = data['data']
-                total_records = len(records)
-                
-                for record in records:
-                    current_batch_records.append(record)
-                    if len(current_batch_records) >= batch_size:
-                        process_batch(current_batch_records)
-                        current_batch_records = []
+                # Create point
+                point_id = str(uuid.uuid4())
+                point = PointStruct(
+                    id=point_id,
+                    vector=vector,
+                    payload={
+                        **record,
+                        'text_representation': text_representation,
+                        'source_file': data.get('source_file'),
+                        'batch_id': data.get('batch_id')
+                    }
+                )
+                points.append(point)
             
-            # Process remaining records
-            if current_batch_records:
-                process_batch(current_batch_records)
+            # Upload in batches
+            batch_size = 50
+            total_uploaded = 0
+            
+            for i in range(0, len(points), batch_size):
+                batch = points[i:i+batch_size]
+                self.upsert_points(target_collection, batch)
+                total_uploaded += len(batch)
+                logger.info(f"Uploaded batch {i//batch_size + 1}: {total_uploaded}/{len(points)} points")
             
             return {
                 'success': True,
-                'total_records': total_records,
+                'total_records': len(records),
                 'uploaded': total_uploaded,
-                'collection': collection_name,
-                'source_file': json_path
+                'collection': target_collection,
+                'source_file': data.get('source_file')
             }
             
         except Exception as e:
@@ -324,24 +284,9 @@ class QdrantService:
                 'error': str(e)
             }
 
+# Singleton Global instance 
+# Use this in other modules
+qdrant_service = QdrantService()
 
-# Singleton instance
-_qdrant_service_instance = None
-
-def get_qdrant_service(url: Optional[str] = None, api_key: Optional[str] = None) -> QdrantService:
-    """
-    Get or create singleton QdrantService instance.
-    
-    Args:
-        url: Qdrant URL
-        api_key: Qdrant API Key
-        
-    Returns:
-        QdrantService instance
-    """
-    global _qdrant_service_instance
-    
-    if _qdrant_service_instance is None:
-        _qdrant_service_instance = QdrantService(url=url, api_key=api_key)
-    
-    return _qdrant_service_instance
+def get_qdrant_service():
+    return qdrant_service

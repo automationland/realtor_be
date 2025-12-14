@@ -26,12 +26,12 @@ class GeminiService:
     Wraps google.generativeai with retry logic and safety features.
     """
     
-    def __init__(self, model_name: str = "gemini-1.5-flash", api_key: Optional[str] = None):
+    def __init__(self, model_name: str = "gemini-2.5-flash", api_key: Optional[str] = None):
         """
         Initialize Gemini Service.
         
         Args:
-            model_name: Gemini model name (default: gemini-1.5-flash)
+            model_name: Gemini model name (default: gemini-2.5-flash)
             api_key: API key (default: from env GEMINI_API_KEY)
         """
         self.model_name = model_name
@@ -133,7 +133,7 @@ class GeminiService:
 # Singleton instance
 _gemini_service_instance = None
 
-def get_gemini_service(model_name: str = "gemini-1.5-flash") -> GeminiService:
+def get_gemini_service(model_name: str = "gemini-2.5-flash") -> GeminiService:
     """Get or create singleton GeminiService."""
     global _gemini_service_instance
     
