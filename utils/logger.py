@@ -1,7 +1,31 @@
+"""
+Logger - Logging utilities
+"""
 import logging
 import os
-import sys
-from logging.handlers import RotatingFileHandler
+
+
+def _configure_root_logger():
+	level_name = os.getenv("LOG_LEVEL", "INFO").upper()
+	level = getattr(logging, level_name, logging.INFO)
+
+	root = logging.getLogger()
+	if not root.handlers:
+		handler = logging.StreamHandler()
+		fmt = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+		handler.setFormatter(logging.Formatter(fmt))
+		root.addHandler(handler)
+	root.setLevel(level)
+
+
+def get_logger(name: str) -> logging.Logger:
+	"""Return a configured logger for `name`. Idempotent configuration.
+
+	Example:
+		logger = get_logger(__name__)
+	"""
+	_configure_root_logger()
+	return logging.getLogger(name)
 
 LOG_DIR = "logs"
 if not os.path.exists(LOG_DIR):

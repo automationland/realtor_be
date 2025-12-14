@@ -1,14 +1,20 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from typing import Dict, Any, Optional
 
+
 class NLURequest(BaseModel):
-    text: str = Field(..., min_length=1, max_length=500)
-    
-    @field_validator('text')
-    def text_not_empty(cls, v):
-        if not v.strip():
-            raise ValueError("Text cannot be empty or whitespace only")
-        return v.strip()
+    text: str = Field(..., min_length=1, max_length=500, description="User utterance")
+    session_id: Optional[str] = Field(None, description="Optional session/conversation id")
+
+
+class IntentResult(BaseModel):
+    intent: str
+    confidence: float = Field(..., ge=0.0, le=1.0)
+    slots: Dict[str, Any] = Field(default_factory=dict)
+    normalized_query: Optional[str] = None
+    original_query: Optional[str] = None
+    source: Optional[str] = None
+
 
 class NLUPayload(BaseModel):
     intent: str = Field(..., min_length=1)

@@ -21,17 +21,29 @@ logging.basicConfig(
 )
 logger = logging.getLogger("main")
 
+# --- IMPORT CẤU HÌNH & DATABASE (MỚI) ---
+from config.settings import SECURITY
+from core.database import engine
+from models import user as user_model  # Import để SQLAlchemy nhận diện được bảng User
 
-# Import routers
+# --- IMPORT ROUTERS ---
+from routers.nlu_router import router as nlu_router
+# Lưu ý: Đảm bảo các file chat.py, listings.py... đã tồn tại trong thư mục routers
+# Nếu chưa có, hãy tạm thời comment lại để tránh lỗi.
 from routers import chat, listings, admin, schedule, data_management
+from routers import auth
 
-# Lifespan context manager for startup/shutdown events
+# Lifespan context manager: Xử lý sự kiện khi Start/Stop server
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
     print("Starting Real Estate AI Chatbot Backend")
+    try:
+        user_model.Base.metadata.create_all(bind=engine)
+        print("Database tables created successfully.")
+    except Exception as e:
+        print(f"Error creating database tables: {e}")
     yield
-    # Shutdown
+    # --- SHUTDOWN ---
     print("Shutting down Real Estate AI Chatbot Backend")
 
 # Create FastAPI app
@@ -51,12 +63,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Include routers
-app.include_router(chat)
-app.include_router(listings)
-app.include_router(admin)
-app.include_router(schedule)
-app.include_router(data_management)
+# --- INCLUDE ROUTERS ---
+# Auth Router (Quan trọng: phải trỏ vào biến router bên trong file auth)
+app.include_router(auth.router) 
+
+# Các router khác
+app.include_router(nlu_router)
+app.include_router(chat.router)         
+app.include_router(listings.router)     
+app.include_router(admin.router)        
+app.include_router(schedule.router)
+app.include_router(data_management.router)
 
 
 # Health check endpoint
@@ -70,10 +87,13 @@ async def health_check():
 @app.get("/")
 async def root():
     """Root endpoint with API information"""
+    # Hiển thị trạng thái Auth để dễ debug
+    auth_status = "Disabled (Test Mode)" if SECURITY["AUTH_DISABLED"] else "Enabled"
+    
     return {
         "message": "Real Estate AI Chatbot Backend API",
         "version": "1.0.0",
+        "auth_status": auth_status, # Cho biết Authen đang bật hay tắt
         "docs": "/docs",
         "health": "/health"
-    }
-
+    } 
