@@ -2,8 +2,8 @@ from langchain_core.tools import tool
 from typing import Dict, Any, List, Optional
 from qdrant_client import models
 
-from services.qdrant_service import qdrant_service
-from services.embedding_service import embedding_service
+from app.services.qdrant_service import qdrant_service
+from app.services.embedding_service import embedding_service
 
 @tool
 def get_listing_details(listing_id: str) -> str:

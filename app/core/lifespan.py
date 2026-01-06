@@ -2,8 +2,8 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
-from core.database.postgreSql import connect_to_sql, close_sql_connection
-from core.database.qdrant import connect_to_qdrant, close_qdrant_connection
+from app.core.database.postgreSql import connect_to_sql, close_sql_connection
+from app.core.database.qdrant import connect_to_qdrant, close_qdrant_connection
 
 logger = logging.getLogger(__name__)
 

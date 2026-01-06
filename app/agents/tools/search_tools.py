@@ -2,8 +2,8 @@ from langchain_core.tools import tool
 from typing import Dict, Any, List, Optional
 from qdrant_client import models
 
-from services.qdrant_service import get_qdrant_service, qdrant_service # Use the global instance from updated file
-from services.embedding_service import get_embedding_service, embedding_service
+from app.services.qdrant_service import get_qdrant_service, qdrant_service # Use the global instance from updated file
+from app.services.embedding_service import get_embedding_service, embedding_service
 
 @tool
 def search_listings(

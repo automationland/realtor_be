@@ -3,11 +3,11 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 from jose import JWTError, jwt
 
-from core.database import get_db
-from core import security
-from services import auth_service
-from models import schemas, user as user_model
-from config.settings import SECURITY
+from app.core.database import get_db
+from app.core import security
+from app.services import auth_service
+from app.models import schemas, user as user_model
+from app.config.settings import SECURITY
 
 router = APIRouter(
     prefix="/auth",

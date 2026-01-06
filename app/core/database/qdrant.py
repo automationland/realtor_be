@@ -1,7 +1,7 @@
 import logging
 from fastapi import FastAPI
 from qdrant_client import QdrantClient
-from config.settings import settings
+from app.config.settings import settings
 
 logger = logging.getLogger(__name__)
 def connect_to_qdrant(app: FastAPI):

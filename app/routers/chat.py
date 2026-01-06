@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException
 from typing import Dict, Any
 import uuid
 
-from models.chat_schemas import (
+from app.models.chat_schemas import (
     ChatRequest,
     ChatResponse,
     ChatMessage,
@@ -23,8 +23,8 @@ from models.chat_schemas import (
     ResetSessionResponse,
     SessionStateResponse,
 )
-from agents.sales_agent import get_sales_agent
-from utils.logger import get_logger
+from app.agents.sales_agent import get_sales_agent
+from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 

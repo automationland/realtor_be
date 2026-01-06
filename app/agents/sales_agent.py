@@ -15,7 +15,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langchain_core.messages import SystemMessage
 
 # Import tools
-from agents.tools import get_tools_list
+from app.agents.tools import get_tools_list
 
 load_dotenv()
 

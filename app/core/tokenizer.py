@@ -4,8 +4,8 @@ try:
 except Exception:
     ViTokenizer = None  # Fallback if not installed
 
-from config.gazetteers import LOCATIONS, PROPERTY_TYPES, AMENITIES, DIRECTIONS
-from utils.logger import get_logger
+from app.config.gazetteers import LOCATIONS, PROPERTY_TYPES, AMENITIES, DIRECTIONS
+from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 

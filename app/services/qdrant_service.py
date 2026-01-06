@@ -11,9 +11,9 @@ from qdrant_client import QdrantClient, models
 from qdrant_client.http.models import Distance, VectorParams, PointStruct
 
 # Fix imports to match project structure
-from config import settings
-from utils.logger import get_logger
-from services.embedding_service import embedding_service
+from app.config import settings
+from app.utils.logger import get_logger
+from app.services.embedding_service import embedding_service
 
 # Initialize Logger
 logger = get_logger("qdrant_service")

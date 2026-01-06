@@ -22,14 +22,14 @@ logging.basicConfig(
 logger = logging.getLogger("main")
 
 # --- IMPORT CẤU HÌNH & DATABASE (MỚI) ---
-from config.settings import SECURITY
-from core.database import engine
-from models import user as user_model  # Import để SQLAlchemy nhận diện được bảng User
+from app.config.settings import SECURITY
+from app.core.database import engine
+from app.models import user as user_model  # Import để SQLAlchemy nhận diện được bảng User
 
 # --- IMPORT ROUTERS ---
 # Lưu ý: Đảm bảo các file chat.py, listings.py... đã tồn tại trong thư mục routers
 # Nếu chưa có, hãy tạm thời comment lại để tránh lỗi.
-from routers import auth, chat, listings, admin, schedule, data_management
+from app.routers import auth, chat, listings, admin, schedule, data_management
 
 # Lifespan context manager: Xử lý sự kiện khi Start/Stop server
 @asynccontextmanager

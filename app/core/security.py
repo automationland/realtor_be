@@ -8,9 +8,9 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 # Import biến SECURITY (Dictionary) thay vì settings object
-from config.settings import SECURITY 
-from models import schemas, user as user_model # <--- Đổi alias thành user_model để tránh trùng tên
-from core.database import get_db
+from app.config.settings import SECURITY 
+from app.models import schemas, user as user_model # <--- Đổi alias thành user_model để tránh trùng tên
+from app.core.database import get_db
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # Đổi tokenUrl thành đường dẫn thực tế của API login

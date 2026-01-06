@@ -2,8 +2,8 @@ from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from fastapi import HTTPException, status
-from models import schemas, user as users_model
-from core import security
+from app.models import schemas, user as users_model
+from app.core import security
 
 
 def _ensure_email_present(user: schemas.UserCreate) -> None:

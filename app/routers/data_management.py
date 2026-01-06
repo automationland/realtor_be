@@ -20,9 +20,9 @@ try:
 except ImportError:
     HAS_IJSON = False
 
-from services.data_service import DataService, DataServiceError
-from services.qdrant_service import get_qdrant_service
-from models.data_models import ScanDataResponse, UploadDataResponse, BatchInfoResponse
+from app.services.data_service import DataService, DataServiceError
+from app.services.qdrant_service import get_qdrant_service
+from app.models.data_models import ScanDataResponse, UploadDataResponse, BatchInfoResponse
 
 # Configure logger
 logger = logging.getLogger("data_management")
