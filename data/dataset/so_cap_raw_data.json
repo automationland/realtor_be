@@ -1,0 +1,593 @@
+[
+  {
+    "filename": "AL - GH LPR.xlsx",
+    "sheets": [
+      {
+        "sheet_name": "GHC TEAM",
+        "records": 57,
+        "columns": 8,
+        "column_names": [
+          "TÒA",
+          "TẦNG ",
+          "CĂN",
+          "Mã căn",
+          "Loại PN",
+          "Giá Bán",
+          "Giá NET",
+          "ĐL nắm căn"
+        ],
+        "sample_data": [
+          {
+            "TÒA": "B3",
+            "TẦNG ": "4",
+            "CĂN": "3",
+            "Mã căn": "B3.04.03",
+            "Loại PN": "2 PN",
+            "Giá Bán": "3159387607",
+            "Giá NET": "3031475104",
+            "ĐL nắm căn": "VIETNAM LAND"
+          },
+          {
+            "TÒA": "B3",
+            "TẦNG ": "4",
+            "CĂN": "5",
+            "Mã căn": "B3.04.05",
+            "Loại PN": "2 PN + 1 WC",
+            "Giá Bán": "2873860291",
+            "Giá NET": "2757507785",
+            "ĐL nắm căn": "VIETNAM LAND"
+          },
+          {
+            "TÒA": "B3",
+            "TẦNG ": "5",
+            "CĂN": "4",
+            "Mã căn": "B3.05.04",
+            "Loại PN": "1 PN+",
+            "Giá Bán": "2677420115",
+            "Giá NET": "2569020782",
+            "ĐL nắm căn": "AN KHANG HOMES"
+          }
+        ]
+      },
+      {
+        "sheet_name": "GHC",
+        "records": 88,
+        "columns": 1,
+        "column_names": [
+          "GIỎ HÀNG CHUNG LA PURA"
+        ],
+        "sample_data": [
+          {
+            "GIỎ HÀNG CHUNG LA PURA": "TÒA"
+          },
+          {
+            "GIỎ HÀNG CHUNG LA PURA": "B3"
+          },
+          {
+            "GIỎ HÀNG CHUNG LA PURA": "B3"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "filename": "AL - GHC LA PURA .xlsx",
+    "sheets": [
+      {
+        "sheet_name": "GHC 28062025",
+        "records": 86,
+        "columns": 8,
+        "column_names": [
+          "TÒA",
+          "TẦNG",
+          "CĂN",
+          "MÃ CĂN",
+          "Diện tích tim tường (m2)",
+          "LOẠI PHÒNG",
+          "Giá bán",
+          "ĐẠI LÝ"
+        ],
+        "sample_data": [
+          {
+            "TÒA": "B3",
+            "TẦNG": "4",
+            "CĂN": "1",
+            "MÃ CĂN": "B3.04.01",
+            "Diện tích tim tường (m2)": 55.21,
+            "LOẠI PHÒNG": "1 PN+",
+            "Giá bán": 2792362658.617556
+          },
+          {
+            "TÒA": "B3",
+            "TẦNG": "4",
+            "CĂN": "2",
+            "MÃ CĂN": "B3.04.02",
+            "Diện tích tim tường (m2)": 66.28,
+            "LOẠI PHÒNG": "2 PN",
+            "Giá bán": 3174520428.871196
+          },
+          {
+            "TÒA": "B3",
+            "TẦNG": "4",
+            "CĂN": "11",
+            "MÃ CĂN": "B3.04.11",
+            "Diện tích tim tường (m2)": 66.25,
+            "LOẠI PHÒNG": "2 PN",
+            "Giá bán": 3274439270.4621735
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "filename": "AL - NWS - BẢNG HÀNG LUMIERE MIDTOWN.xlsx",
+    "sheets": [
+      {
+        "sheet_name": "Quỹ Độc Quyền",
+        "records": 81,
+        "columns": 22,
+        "column_names": [
+          "MÃ CĂN ĐL",
+          "MÃ CĂN",
+          "DT TIM TƯỜNG",
+          "DT THÔNG THỦY",
+          "Loại Căn",
+          "Hướng",
+          "View",
+          "GIÁ CHƯA VAT VÀ KPBT NVN",
+          "GIÁ CHƯA VAT VÀ KPBT NNN",
+          "GIÁ CHƯA VAT VÀ KPBT",
+          "GIÁ GỒM VAT & KPBT",
+          "TTS",
+          "TTT CHUẨN",
+          "GIÃN TIẾN ĐỘ",
+          "VAY 80%",
+          "CSBH",
+          "Tình Trạng",
+          "Chiết khấu KH VIP",
+          "CK VBTT",
+          "Đã vào tiền CĐT",
+          "Phiếu Tính Giá",
+          "Đơn Giá"
+        ],
+        "sample_data": [
+          {
+            "MÃ CĂN ĐL": "A-0X-12B",
+            "MÃ CĂN": "A-05-12B",
+            "DT TIM TƯỜNG": 141.6,
+            "DT THÔNG THỦY": 132.8,
+            "Loại Căn": "4PN",
+            "Hướng": "Đông Nam",
+            "View": "TTTM",
+            "GIÁ CHƯA VAT VÀ KPBT NVN": 27815987442,
+            "GIÁ CHƯA VAT VÀ KPBT": 27816,
+            "GIÁ GỒM VAT & KPBT": 31101,
+            "TTS": 25855,
+            "TTT CHUẨN": 27397,
+            "GIÃN TIẾN ĐỘ": 28014,
+            "VAY 80%": 30790,
+            "CSBH": "T06/2025",
+            "Tình Trạng": "CN XNĐK",
+            "Chiết khấu KH VIP": 0.01,
+            "Đơn Giá": 209.45783132530119
+          },
+          {
+            "MÃ CĂN": "A-05-06A",
+            "DT TIM TƯỜNG": 103.4,
+            "DT THÔNG THỦY": 96.5,
+            "Loại Căn": "3PN",
+            "Hướng": "Tây Bắc",
+            "View": "Sông",
+            "GIÁ CHƯA VAT VÀ KPBT NVN": 18069636235,
+            "GIÁ CHƯA VAT VÀ KPBT NNN": 18973118046.75,
+            "GIÁ CHƯA VAT VÀ KPBT": 18070,
+            "CSBH": "T06/2025",
+            "Tình Trạng": "CN VBTT",
+            "Chiết khấu KH VIP": 0.015,
+            "CK VBTT": "Check Admin",
+            "Phiếu Tính Giá": "A-05-06A",
+            "Đơn Giá": 187.2538860103627
+          },
+          {
+            "MÃ CĂN ĐL": "A-0X-01",
+            "MÃ CĂN": "A-06-01",
+            "DT TIM TƯỜNG": 140.3,
+            "DT THÔNG THỦY": 131.3,
+            "Loại Căn": "4PN",
+            "Hướng": "Tây Bắc",
+            "View": "Sông",
+            "GIÁ CHƯA VAT VÀ KPBT NVN": 24800824410,
+            "GIÁ CHƯA VAT VÀ KPBT NNN": 26040865630.5,
+            "GIÁ CHƯA VAT VÀ KPBT": 24801,
+            "GIÁ GỒM VAT & KPBT": 27725,
+            "TTS": 22814,
+            "TTT CHUẨN": 24175,
+            "GIÃN TIẾN ĐỘ": 24719,
+            "VAY 80%": 27169,
+            "CSBH": "T06/2025",
+            "Tình Trạng": "CN VBTT",
+            "Chiết khấu KH VIP": 0.02,
+            "CK VBTT": 0.01,
+            "Đã vào tiền CĐT": 0.1,
+            "Phiếu Tính Giá": "A-06-01",
+            "Đơn Giá": 188.88804265041887
+          }
+        ]
+      },
+      {
+        "sheet_name": "Bảng Hàng Tòa A",
+        "records": 44,
+        "columns": 3,
+        "column_names": [
+          "A.",
+          "BẢNG HÀNG LUMIERE MIDTOWN - TÒA A",
+          "2025-11-14"
+        ],
+        "sample_data": [
+          {
+            "BẢNG HÀNG LUMIERE MIDTOWN - TÒA A": "Đã bán"
+          },
+          {
+            "A.": "Hướng ban công",
+            "BẢNG HÀNG LUMIERE MIDTOWN - TÒA A": "TÂY BẮC",
+            "2025-11-14 00:00:00": "Hướng ban công"
+          },
+          {
+            "A.": "VIEW",
+            "BẢNG HÀNG LUMIERE MIDTOWN - TÒA A": "Khu nhạc nước - Biệt thự nhà phố",
+            "2025-11-14 00:00:00": "VIEW"
+          }
+        ]
+      },
+      {
+        "sheet_name": "Bảng hàng Tòa B",
+        "records": 40,
+        "columns": 3,
+        "column_names": [
+          "A.",
+          "BẢNG HÀNG LUMIERE MIDTOWN - TÒA B",
+          "2025-11-14"
+        ],
+        "sample_data": [
+          {
+            "BẢNG HÀNG LUMIERE MIDTOWN - TÒA B": "Đã bán"
+          },
+          {
+            "A.": "Hướng ban công",
+            "BẢNG HÀNG LUMIERE MIDTOWN - TÒA B": "TÂY BẮC",
+            "2025-11-14 00:00:00": "Hướng ban công"
+          },
+          {
+            "A.": "VIEW",
+            "BẢNG HÀNG LUMIERE MIDTOWN - TÒA B": "Khu nhạc nước - trường học - Biệt thự nhà phố",
+            "2025-11-14 00:00:00": "VIEW"
+          }
+        ]
+      },
+      {
+        "sheet_name": "BẢNG HÀNG",
+        "records": 80,
+        "columns": 17,
+        "column_names": [
+          "TÒA",
+          "MÃ CĂN",
+          "DIỆN TÍCH TIM TƯỜNG",
+          "DT THÔNG THỦY",
+          "Loại Căn",
+          "Hướng",
+          "View",
+          "Giá net",
+          "GIÁ BẢNG HÀNG",
+          "GIÁ GỒM VAT & KPBT",
+          "TTS",
+          "TTT CHUẨN",
+          "GIÃN TIẾN ĐỘ",
+          "VAY 80%",
+          "NGUỒN",
+          "Tình trạng",
+          "Check trùng"
+        ],
+        "sample_data": [
+          {
+            "TÒA": "A",
+            "MÃ CĂN": "A-05-12B",
+            "DIỆN TÍCH TIM TƯỜNG": 141.6,
+            "DT THÔNG THỦY": 132.8,
+            "Loại Căn": "4PN",
+            "Hướng": "Đông Nam",
+            "View": "TTTM",
+            "Giá net": "27815987442",
+            "GIÁ GỒM VAT & KPBT": 31101210523,
+            "TTS": 25854892764,
+            "TTT CHUẨN": 27397011109,
+            "GIÃN TIẾN ĐỘ": 28013858446,
+            "VAY 80%": 30789671464,
+            "NGUỒN": "Đã bán",
+            "Tình trạng": "CN TTKQ",
+            "Check trùng": "1"
+          },
+          {
+            "TÒA": "A",
+            "MÃ CĂN": "A-06-01",
+            "DIỆN TÍCH TIM TƯỜNG": 140.3,
+            "DT THÔNG THỦY": 131.6,
+            "Loại Căn": "4PN",
+            "Hướng": "Tây Bắc",
+            "View": "Sông",
+            "Giá net": "24800824410",
+            "GIÁ GỒM VAT & KPBT": 27724704091,
+            "TTS": 22813744044,
+            "TTT CHUẨN": 24174813289,
+            "GIÃN TIẾN ĐỘ": 24719240985,
+            "VAY 80%": 27169165624,
+            "NGUỒN": "Đã bán",
+            "Tình trạng": "CN TTKQ",
+            "Check trùng": "1"
+          },
+          {
+            "TÒA": "A",
+            "MÃ CĂN": "A-08-01",
+            "DIỆN TÍCH TIM TƯỜNG": 140.3,
+            "DT THÔNG THỦY": 131.6,
+            "Loại Căn": "4PN",
+            "Hướng": "Tây Bắc",
+            "View": "Sông",
+            "Giá net": "25390560596",
+            "GIÁ GỒM VAT & KPBT": 28385208619,
+            "TTS": 23596345767,
+            "TTT CHUẨN": 25003998446,
+            "GIÃN TIẾN ĐỘ": 25567059518,
+            "VAY 80%": 28100834341,
+            "NGUỒN": "Đã bán",
+            "Tình trạng": "CN TTKQ",
+            "Check trùng": "1"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "filename": "AL - Quỹ chuyển đổi Blanca City.xlsx",
+    "sheets": [
+      {
+        "sheet_name": "Sheet1",
+        "records": 50,
+        "columns": 11,
+        "column_names": [
+          "Tòa",
+          "Tầng",
+          "Căn",
+          "Mã căn",
+          "Loại căn",
+          "DT thông thủy",
+          "DT tim tường",
+          "Giá bán",
+          "Giá Net",
+          "Đại lý",
+          "Tình trạng"
+        ],
+        "sample_data": [
+          {
+            "Tòa": "B1",
+            "Tầng": "21",
+            "Căn": 6,
+            "Mã căn": "B12106",
+            "Loại căn": "1BR",
+            "DT thông thủy": 47.9,
+            "DT tim tường": 52.2,
+            "Giá bán": "5071058605",
+            "Giá Net": "4527730897"
+          },
+          {
+            "Tòa": "B1",
+            "Tầng": "23",
+            "Căn": 5,
+            "Mã căn": "B12305",
+            "Loại căn": "1BR",
+            "DT thông thủy": 47.6,
+            "DT tim tường": 51.9,
+            "Giá bán": "5084935672",
+            "Giá Net": "4540121136"
+          },
+          {
+            "Tòa": "B1",
+            "Tầng": "25",
+            "Căn": 6,
+            "Mã căn": "B12506",
+            "Loại căn": "1BR",
+            "DT thông thủy": 47.9,
+            "DT tim tường": 52.2,
+            "Giá bán": "5162908566",
+            "Giá Net": "4609739791"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "filename": "AL - SKY RETREAT - GIỎ HÀNG 3.xlsx",
+    "sheets": [
+      {
+        "sheet_name": "Giỏ hàng",
+        "records": 18,
+        "columns": 14,
+        "column_names": [
+          "TOÀ",
+          "TẦNG",
+          "MÃ CĂN",
+          "DIỆN TÍCH THÔNG THUỶ",
+          "DT TIM TƯỜNG",
+          "HƯỚNG BAN CÔNG",
+          "LOẠI CĂN",
+          "GIÁ TRẦN",
+          "TẦM VIEW",
+          "LƯU Ý",
+          "TÌNH TRẠNG\nKÝ CHUYỂN NHƯỢNG TTKQ",
+          "INFO & PTG",
+          "PHIẾU TÍNH GIÁ",
+          "VỊ TRÍ"
+        ],
+        "sample_data": [
+          {
+            "TOÀ": "S2",
+            "TẦNG": "19",
+            "MÃ CĂN": "S21901",
+            "DIỆN TÍCH THÔNG THUỶ": 79.56,
+            "DT TIM TƯỜNG": 86.19,
+            "HƯỚNG BAN CÔNG": "Đông Bắc",
+            "LOẠI CĂN": "2PN 2WC",
+            "GIÁ TRẦN": "4.81",
+            "TẦM VIEW": "View hồ bơi + quảng trường + biệt thự đảo",
+            "INFO & PTG": "https://drive.google.com/drive/folders/1IceaVu2jdTGb32607CtMntub80ZZk1lI",
+            "PHIẾU TÍNH GIÁ": "https://drive.google.com/drive/folders/15CHtqtgk11Sk4Ti4veRtbSCjv5RbXOJi"
+          },
+          {
+            "TOÀ": "S2",
+            "TẦNG": "19",
+            "MÃ CĂN": "S21902",
+            "DIỆN TÍCH THÔNG THUỶ": 79.56,
+            "DT TIM TƯỜNG": 86.03,
+            "HƯỚNG BAN CÔNG": "Đông Bắc",
+            "LOẠI CĂN": "2PN 2WC",
+            "GIÁ TRẦN": "2025-11-05",
+            "TẦM VIEW": "View hồ bơi + quảng trường + biệt thự đảo",
+            "TÌNH TRẠNG\nKÝ CHUYỂN NHƯỢNG TTKQ": "10% VÀO IQI",
+            "INFO & PTG": "https://drive.google.com/drive/folders/1z_MwBtLxS6SEqpJnlFHFrCB7NhZJlMOu",
+            "PHIẾU TÍNH GIÁ": "https://drive.google.com/drive/folders/1z_MwBtLxS6SEqpJnlFHFrCB7NhZJlMOu"
+          },
+          {
+            "TOÀ": "S2",
+            "TẦNG": "19",
+            "MÃ CĂN": "S21903",
+            "DIỆN TÍCH THÔNG THUỶ": 101.43,
+            "DT TIM TƯỜNG": 111.78,
+            "HƯỚNG BAN CÔNG": "Đông Bắc",
+            "LOẠI CĂN": "3PN 2WC",
+            "GIÁ TRẦN": "6.44",
+            "TẦM VIEW": "View hồ bơi + quảng trường + biệt thự đảo",
+            "LƯU Ý": "Vườn mây ban công lớn P.K & P.N",
+            "TÌNH TRẠNG\nKÝ CHUYỂN NHƯỢNG TTKQ": "10% VÀO IQI",
+            "INFO & PTG": "https://drive.google.com/drive/folders/1p170dFSB2KjhQNQHAFJoTJmqwN9dCa21",
+            "PHIẾU TÍNH GIÁ": "https://drive.google.com/drive/folders/1RxMm-sOq-ZtLuejYQkPLyXk6x-HO-7OT"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "filename": "AL - ĐQ_MEGA_ GH LA PURA.xlsx",
+    "sheets": [
+      {
+        "sheet_name": "MEGA- ĐỘC QUYỀN",
+        "records": 28,
+        "columns": 6,
+        "column_names": [
+          "Mã căn",
+          "Diện tích (m2)",
+          "Loại hình ",
+          "Giá Bán",
+          "Giá Net",
+          "Dự kiến giá\n Bao gồm VAT & KPBT"
+        ],
+        "sample_data": [
+          {
+            "Mã căn": "B4.04.05",
+            "Diện tích (m2)": 46.73,
+            "Giá Bán": "2250713791",
+            "Giá Net": 2159590298,
+            "Dự kiến giá\n Bao gồm VAT & KPBT": 2418741133.76
+          },
+          {
+            "Mã căn": "B4.15.05",
+            "Diện tích (m2)": 46.73,
+            "Giá Bán": "2285549160",
+            "Giá Net": 2193015305,
+            "Dự kiến giá\n Bao gồm VAT & KPBT": 2456177141.6000004
+          },
+          {
+            "Mã căn": "B4.28.02",
+            "Diện tích (m2)": 46.59,
+            "Loại hình ": "1PN",
+            "Giá Bán": "2308089673",
+            "Giá Net": 2214643232,
+            "Dự kiến giá\n Bao gồm VAT & KPBT": 2480400419.84
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "filename": "AL-RoHang-VinQ9.xlsx",
+    "sheets": [
+      {
+        "sheet_name": "VHGP",
+        "records": 1110,
+        "columns": 14,
+        "column_names": [
+          "Dự án",
+          "PHÂN KHU",
+          "Tòa",
+          "Mã căn",
+          "Chi ranh",
+          "Loại hình",
+          "DT tim tường",
+          "DT thông thủy",
+          "Giá net",
+          "Giá bán",
+          "Ngày bắt đầu",
+          "Ngày kết thúc",
+          "PKD/ĐẠI LÝ",
+          "Ngày vào cọc"
+        ],
+        "sample_data": [
+          {
+            "Dự án": "VHGP",
+            "PHÂN KHU": "SOLARI_TROPICAL",
+            "Tòa": "BS10",
+            "Mã căn": "BS1015.19",
+            "Chi ranh": "Vùng 5",
+            "Loại hình": "2PN",
+            "DT tim tường": 66.5,
+            "DT thông thủy": 61.4,
+            "Giá net": "4019897499",
+            "Giá bán": "4493419389",
+            "Ngày bắt đầu": "2025-06-04",
+            "Ngày kết thúc": "2025-06-24",
+            "PKD/ĐẠI LÝ": "DTL",
+            "Ngày vào cọc": "2025-06-20"
+          },
+          {
+            "Dự án": "VHGP",
+            "PHÂN KHU": "SOLARI_TROPICAL",
+            "Tòa": "BS10",
+            "Mã căn": "BS1011.15",
+            "Chi ranh": "Vùng 6",
+            "Loại hình": "2PN",
+            "DT tim tường": 66.5,
+            "DT thông thủy": 61.4,
+            "Giá net": "4103789918",
+            "Giá bán": "4587378898",
+            "Ngày bắt đầu": "2025-06-04",
+            "Ngày kết thúc": "2025-06-24"
+          },
+          {
+            "Dự án": "VHGP",
+            "PHÂN KHU": "Origami",
+            "Tòa": "S6.03",
+            "Mã căn": "S6.0305.07",
+            "Chi ranh": "Vùng 6",
+            "Loại hình": "2PN",
+            "DT tim tường": 59.1,
+            "DT thông thủy": 54.6,
+            "Giá net": "4189357559",
+            "Giá bán": "4684571203",
+            "Ngày bắt đầu": "2025-06-04",
+            "Ngày kết thúc": "2025-06-24",
+            "PKD/ĐẠI LÝ": "MINH TÂM LAND",
+            "Ngày vào cọc": "2025-06-15"
+          }
+        ]
+      }
+    ]
+  }
+]

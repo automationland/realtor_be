@@ -14,7 +14,7 @@ test_upload/
 thamkhao/
 
 # Dataset
-data/
+# data/
 # Virtual environment
 venv/
 env/

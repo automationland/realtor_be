@@ -1,0 +1,144 @@
+[
+  {
+    "filename": "AL - GH LPR.xlsx",
+    "file_size": 178872,
+    "sheets": [
+      {
+        "sheet_name": "GHC TEAM",
+        "rows": 57,
+        "columns": 10,
+        "column_names": [
+          "TÒA",
+          "TẦNG ",
+          "CĂN",
+          "Mã căn",
+          "Loại PN",
+          "TCBG\n Full Nội thất",
+          "TCBG\n Cơ Bản",
+          "TCBG\n Full Nội thất.1",
+          "TCBG\n Cơ Bản.1",
+          "ĐL nắm căn"
+        ],
+        "detected_fields": {
+          "toa": "TÒA",
+          "tang": "TẦNG ",
+          "can": "ĐL nắm căn",
+          "ma_can": "Mã căn",
+          "so_phong_ngu": "Loại PN"
+        },
+        "null_percentage": 0.0
+      },
+      {
+        "sheet_name": "VSH",
+        "rows": 32,
+        "columns": 11,
+        "column_names": [
+          "Tòa",
+          "Căn",
+          "Mã căn",
+          "Loại PN",
+          "Diện tích \ntim tường (m2)",
+          "TCBG\n Full Nội thất",
+          "TCBG\n Cơ bản",
+          "TCBG\n Full Nội thất.1",
+          "TCBG\n Cơ bản.1",
+          "ĐANG LOCK",
+          "ĐÃ BÁN"
+        ],
+        "detected_fields": {
+          "toa": "Tòa",
+          "can": "Căn",
+          "ma_can": "Mã căn",
+          "so_phong_ngu": "Loại PN",
+          "dien_tich": "Diện tích \ntim tường (m2)"
+        },
+        "null_percentage": 19.6
+      },
+      {
+        "sheet_name": "GHC",
+        "rows": 88,
+        "columns": 1,
+        "column_names": [
+          "GIỎ HÀNG CHUNG LA PURA"
+        ],
+        "detected_fields": {},
+        "null_percentage": 0.0
+      }
+    ]
+  },
+  {
+    "filename": "AL - GHC LA PURA .xlsx",
+    "file_size": 16621,
+    "sheets": [
+      {
+        "sheet_name": "GHC 28062025",
+        "rows": 86,
+        "columns": 8,
+        "column_names": [
+          "TÒA",
+          "TẦNG",
+          "CĂN",
+          "MÃ CĂN",
+          "Diện tích tim tường (m2)",
+          "LOẠI PHÒNG",
+          "GIÁ TIÊU CHUẨN BÀN GIAO CƠ BẢN - MIỄN PHÍ QL 6 NĂM ( CHƯA VAT VÀ KPBT)",
+          "ĐẠI LÝ"
+        ],
+        "detected_fields": {
+          "toa": "TÒA",
+          "tang": "TẦNG",
+          "can": "CĂN",
+          "ma_can": "MÃ CĂN",
+          "dien_tich": "Diện tích tim tường (m2)"
+        },
+        "null_percentage": 10.17
+      }
+    ]
+  },
+  {
+    "filename": "AL - NWS - BẢNG HÀNG LUMIERE MIDTOWN.xlsx",
+    "file_size": 268511,
+    "sheets": [
+      {
+        "sheet_name": "Quỹ Độc Quyền",
+        "rows": 81,
+        "columns": 22,
+        "column_names": [
+          "MÃ CĂN ĐL",
+          "MÃ CĂN",
+          "DT TIM TƯỜNG",
+          "DT THÔNG THỦY",
+          "Loại Căn",
+          "Hướng",
+          "View",
+          "GIÁ CHƯA VAT VÀ KPBT NVN",
+          "GIÁ CHƯA VAT VÀ KPBT NNN",
+          "GIÁ CHƯA VAT VÀ KPBT",
+          "GIÁ GỒM VAT & KPBT",
+          "TTS",
+          "TTT CHUẨN",
+          "GIÃN TIẾN ĐỘ",
+          "VAY 80%",
+          "CSBH",
+          "Tình Trạng",
+          "Chiết khấu KH VIP",
+          "CK VBTT",
+          "Đã vào tiền CĐT",
+          "Phiếu Tính Giá",
+          "Đơn Giá"
+        ],
+        "detected_fields": {
+          "ma_can": "MÃ CĂN",
+          "dien_tich": "DT THÔNG THỦY",
+          "can": "Loại Căn"
+        },
+        "null_percentage": 19.92
+      },
+      {
+        "sheet_name": "Bảng Hàng Tòa A",
+        "rows": 44,
+        "columns": 3,
+        "column_names": [
+          "A.",
+          "BẢNG HÀNG LUMIERE MIDTOWN - TÒA A",
+          
