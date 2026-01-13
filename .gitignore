@@ -1,27 +1,98 @@
-# Environment
+# Environment variables
 .env
-.env.*
+.env.local
+.env.*.local
+
+# Upload folder - user data
+upload/
+
+# tests/
+
+test_upload/
+
+# Reference/Documentation folder
+thamkhao/
+
+# Dataset
+data/
+# Virtual environment
+venv/
+env/
+ENV/
+.venv/
 
 # Python
 __pycache__/
-*.pyc
-venv/
-.venv/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
 
 # IDE
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+.DS_Store
 
 # Logs
 logs/
 *.log
 
-# Credentials
+# Google Service Accounts and Credentials
 service-account.json
 credentials.json
 token.json
+token.pickle
 
 # Database
 *.db
 *.sqlite
+*.sqlite3
 
+# Test coverage
+htmlcov/
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# pyenv
+.python-version
+
+# Celery
+celerybeat-schedule
+
+# mypy
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Pyre
+.pyre/
+
+# /tests

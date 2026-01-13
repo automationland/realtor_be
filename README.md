@@ -3,52 +3,56 @@
 ## Structure
 
 ```
-backend2/
-├── main.py                    # FastAPI entry
-├── routers/                   # API endpoints
-│   ├── chat.py               # /api/v1/chat
-│   ├── listings.py           # /api/v1/listings/*
-│   ├── schedule.py           # /api/v1/appointments/*
-│   └── admin.py              # /api/v1/admin/*
-├── nlu/                      # NLU Pipeline
-│   ├── pipeline.py
-│   ├── preprocess.py
-│   ├── intent_classifier.py
-│   ├── slot_extractor.py
-│   ├── normalizer.py
-│   └── context_merger.py
-├── agents/
-│   └── sales_agent.py
-├── services/
-│   ├── gemini_service.py
-│   ├── qdrant_service.py
-│   ├── mongo_service.py
-│   ├── listings_service.py
-│   ├── calendar_service.py
-│   └── auth_service.py
-├── models/
-│   ├── schemas.py
-│   └── domain.py
-├── config/
-│   └── settings.py
-├── utils/
-│   ├── formatters.py
-│   └── logger.py
-└── data/
-    ├── district_aliases.json
-    └── property_types.json
+backend/
+├── app/                       # Application Source Code
+│   ├── __init__.py
+│   ├── main.py                # FastAPI entry
+│   ├── prompt_engineering/    # Prompt management
+│   │   └── __init__.py
+│   ├── core/                  # Core functionality
+│   ├── routers/               # API endpoints
+│   ├── agents/                # AI Agents
+│   ├── services/              # Business Logic
+│   ├── models/                # Schemas & Models
+│   ├── config/                # Configuration
+│   ├── utils/                 # Utilities
+│   └── data/                  # (removed)
+├── data/                      # Static Data & Resources
+│   ├── district_aliases.json
+│   ├── property_types.json
+│   └── dataset/               # Raw datasets
+├── tests/                     # TestsEnvironment variables
+├── requirements.txt
+└── README.md
 ```
 
 ## Setup
 
 ```bash
+cd backend
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp env_template.txt .env
-# Edit .env with your credentials
-uvicorn main:app --reload
+
+
 ```
+
+## Chạy ứng dụng
+
+```bash
+# Development
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Production
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+```
+
+Truy cập:
+
+- API Docs: http://localhost:8000/docs
+- ReDoc: http://localhost:8000/redoc
+- Health Check: http://localhost:8000/api/v1/health
 
 ## Flow
 
 User → Chat Router → Sales Agent → NLU Pipeline → Handler → Services → Response
-

@@ -1,0 +1,395 @@
+
+======================================================================
+  Real Estate AI Backend - Test Suite
+======================================================================
+  Tests to run: 8
+  Mode: All
+
+======================================================================
+  Running Tests
+======================================================================
+
+  Testing DataService...
+    ============================================================
+    Testing DataService
+    ============================================================
+    Test Results:
+    ------------------------------------------------------------
+      Price conversion (simple): PASS ✓
+      Price conversion (string): PASS ✓
+      Price conversion (range→int): PASS ✓
+      Area conversion: PASS ✓
+      Column detection: PASS ✓
+      ma_can extraction: PASS ✓
+      Room extraction: PASS ✓
+    ============================================================
+    All DataService tests passed! ✓
+  DataService............................. [92m✓ PASS[0m (0.9s)
+
+  Testing EmbeddingService...
+    ============================================================
+    Testing EmbeddingService
+    ============================================================
+    Test Results:
+    ------------------------------------------------------------
+      Single text encoding: PASS ✓
+        → Single text encoded to 1024-dim vector
+      Batch encoding: PASS ✓
+        → Batch of 3 texts encoded successfully
+      Vector dimension: PASS ✓
+        → Vector dimension: 1024
+      Embedding similarity: PASS ✓
+        → Similarity check passed: similar=0.813, different=0.284
+      Empty text handling: PASS ✓
+        → Empty text handled gracefully
+      Model info: PASS ✓
+        → Model: AITeamVN/Vietnamese_Embedding, dim: 1024
+    ============================================================
+    All EmbeddingService tests passed! ✓
+  EmbeddingService........................ [92m✓ PASS[0m (11.5s)
+
+  Testing STM Memory...
+    ============================================================
+    Testing STM (Short-Term Memory)
+    ============================================================
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Updated STM slots: khu_vuc: None → Quận 7
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: 2 → 3
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7, gia_ban_max: None → 3000000000
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7
+    2025-12-06 13:36:52,620 - langchain_components.memory - INFO - Cleared slot: khu_vuc
+    2025-12-06 13:36:52,621 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7
+    2025-12-06 13:36:52,621 - langchain_components.memory - INFO - STM reset to initial state
+    2025-12-06 13:36:52,621 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7
+    2025-12-06 13:36:52,621 - langchain_components.memory - INFO - Created new STM for session: test_session_123
+    2025-12-06 13:36:52,621 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 3
+    2025-12-06 13:36:52,621 - langchain_components.memory - INFO - Cleared STM for session: test_session_123
+    2025-12-06 13:36:52,621 - langchain_components.memory - INFO - Created new STM for session: test_session_123
+    Test Results:
+    ------------------------------------------------------------
+      STM initialization: PASS ✓
+        → STM initialized correctly
+      Merge slots: PASS ✓
+        → Slots merged correctly
+      Slot merge preserves existing: PASS ✓
+        → Slots merged correctly, existing preserved
+      Slot override: PASS ✓
+        → Slot override works (NEWEST WINS)
+      Add messages: PASS ✓
+        → Chat history: 2 messages
+      Get context string: PASS ✓
+        → Context string generated successfully
+      Get filters for search: PASS ✓
+        → Filters: {'so_phong_ngu': 2, 'gia_ban_max': 3000000000, 'khu_vuc': 'Quận 7'}
+      Clear slot: PASS ✓
+        → Single slot cleared successfully
+      Reset STM: PASS ✓
+        → STM reset successfully
+      Dialog state transition: PASS ✓
+        → Dialog state transitions work
+      Last intent tracking: PASS ✓
+        → Last intent tracked
+      to_dict(): PASS ✓
+        → to_dict() works correctly
+      Session management: PASS ✓
+        → Session management works
+    ============================================================
+    All STM tests passed! ✓
+  STM Memory.............................. [92m✓ PASS[0m (4.8s)
+
+  Testing Decision Chain...
+    ============================================================
+    Testing Decision Chain
+    ============================================================
+    2025-12-06 13:36:58,168 - langchain_components.chains.decision_chain - INFO - Initialized DecisionEngine
+    2025-12-06 13:36:58,168 - langchain_components.chains.decision_chain - INFO - All required slots present → SEARCH_LISTINGS with filters: {'so_phong_ngu': 2, 'gia_ban_max': 3000000000, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:36:58,168 - langchain_components.chains.decision_chain - INFO - Missing slots: ['khu_vuc'] → ASK_SLOT: khu_vuc
+    2025-12-06 13:36:58,168 - langchain_components.chains.decision_chain - INFO - Low confidence (0.30) → ASK_REPHRASE
+    2025-12-06 13:36:58,168 - langchain_components.chains.decision_chain - INFO - All required slots present → SEARCH_LISTINGS with filters: {'so_phong_ngu': 2, 'gia_ban_max': 3000000000, 'khu_vuc': 'Quận 7', 'dien_tich_min': 60}
+    2025-12-06 13:36:58,168 - langchain_components.chains.decision_chain - INFO - All required slots present → SEARCH_LISTINGS with filters: {'du_an': 'Sky 89'}
+    Test Results:
+    ------------------------------------------------------------
+      Search with all slots: PASS ✓
+        → Action: SEARCH_LISTINGS
+      Ask slot when missing: PASS ✓
+        → Action: ASK_SLOT, asking for: khu_vuc
+      General chat smalltalk: PASS ✓
+        → Action: SMALLTALK
+      Low confidence rephrase: PASS ✓
+        → Action: ASK_REPHRASE, reason: low_confidence
+      Show details action: PASS ✓
+        → Action: SHOW_DETAILS, ma_can_ho: SKY-2.03
+      Book appointment action: PASS ✓
+        → Action: BOOK_APPOINTMENT
+      Book appointment missing slots: PASS ✓
+        → Action: ASK_SLOT, asking for: thoi_gian
+      Ask question RAG: PASS ✓
+        → Action: RAG_LOOKUP, topic: pháp lý
+      Filter extraction: PASS ✓
+        → Filters: so_phong_ngu ✓, gia_ban_max ✓, khu_vuc ✓
+      Search with du_an only: PASS ✓
+        → Action: SEARCH_LISTINGS (du_an accepted as location)
+    ============================================================
+    All Decision Chain tests passed! ✓
+  Decision Chain.......................... [92m✓ PASS[0m (5.7s)
+
+  Testing Qdrant Service...
+    ============================================================
+    Testing khu_vuc field implementation
+    ============================================================
+    2025-12-06 13:36:59,803 - __main__ - INFO - Testing khu_vuc field derivation...
+    2025-12-06 13:36:59,803 - __main__ - INFO - Original record: ma_can=A1.01.01, du_an=Q7 Riverside
+    2025-12-06 13:36:59,803 - __main__ - INFO - khu_vuc derived: Quận 7
+    [1] Khu_vuc enrichment (derive): PASS ✓
+    2025-12-06 13:36:59,803 - __main__ - INFO - Testing that existing khu_vuc is preserved...
+    2025-12-06 13:36:59,803 - __main__ - INFO - Original khu_vuc: Quận 9
+    2025-12-06 13:36:59,803 - __main__ - INFO - Enriched khu_vuc: Quận 9
+    [2] Khu_vuc preservation: PASS ✓
+    2025-12-06 13:36:59,803 - __main__ - INFO - Testing upload with khu_vuc field...
+    2025-12-06 13:37:15,033 - __main__ - INFO - Upload result: {'success': True, 'total_records': 0, 'uploaded': 2, 'collection': 'real_estate_ai', 'source_file': 'C:\\Users\\trann\\AppData\\Local\\Temp\\tmpq8l77brg.json'}
+    2025-12-06 13:37:15,033 - __main__ - INFO - Successfully uploaded test data with khu_vuc field
+    [3] Khu_vuc upload: PASS ✓
+    ============================================================
+    All tests passed! ✓
+  Qdrant Service.......................... [92m✓ PASS[0m (17.3s)
+
+  Testing Qdrant Queries...
+    ============================================================
+    Testing Qdrant Query Functionality
+    ============================================================
+    [1] Testing basic vector search...
+        Found 3 results
+        [1] SKY-2.14 - 2 PN
+        [2] SKY-19.07 - 2 PN
+        [3] SKY-2.05 - 2 PN
+    [2] Testing filter by khu_vuc...
+        Found 5 results in Quận 7
+        [1] SKY-19.07 - khu_vuc: Quận 7
+        [2] SKY-29.12 - khu_vuc: Quận 7
+        [3] SKY-22.11 - khu_vuc: Quận 7
+        [4] SKY-7.08 - khu_vuc: Quận 7
+        [5] SKY-28.10 - khu_vuc: Quận 7
+    [3] Testing filter by so_phong_ngu...
+        Found 5 results with 2 bedrooms
+        [1] SKY-19.07 - 2 PN
+        [2] SKY-29.12 - 2 PN
+        [3] SKY-22.11 - 2 PN
+        [4] SKY-28.10 - 2 PN
+        [5] SKY-9.04 - 2 PN
+    [4] Testing combined filters (khu_vuc + so_phong_ngu)...
+        Found 5 results (2 PN in Quận 7)
+        [1] SKY-19.07 - 2 PN - Quận 7
+        [2] SKY-7.12 - 2 PN - Quận 7
+        [3] SKY-7.04 - 2 PN - Quận 7
+        [4] SKY-7.07 - 2 PN - Quận 7
+        [5] SKY-7.11 - 2 PN - Quận 7
+    [5] Testing price range filter (gia_ban < 4 tỷ)...
+        Found 5 results under 4 tỷ
+        [1] SKY-19.07 - Giá: 3.80 tỷ
+        [2] SKY-7.08 - Giá: 2.90 tỷ
+        [3] SKY-30.05 - Giá: 3.75 tỷ
+        [4] SKY-32.14 - Giá: 2.90 tỷ
+        [5] SKY-2.05 - Giá: 3.90 tỷ
+    ============================================================
+    Test Summary:
+    ============================================================
+      Basic query: PASS ✓
+      Filter by khu_vuc: PASS ✓
+      Filter by so_phong_ngu: PASS ✓
+      Combined filters: PASS ✓
+      Price filter: PASS ✓
+    All tests passed! ✓
+  Qdrant Queries.......................... [92m✓ PASS[0m (16.2s)
+
+  Testing NLU Chain...
+    ============================================================
+    Testing NLU Chain
+    ============================================================
+    2025-12-06 13:37:37,283 - langchain_components.llm - INFO - Initialized LangChain LLM: gemini-2.5-flash
+    2025-12-06 13:37:37,284 - langchain_components.chains.nlu_chain - INFO - Initialized NLUChain
+    2025-12-06 13:37:37,285 - langchain_components.memory - INFO - Created new STM for session: <langchain_components.memory.ConversationSTM object at 0x000001CA2EC17B60>
+    2025-12-06 13:37:40,328 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7, property_type: None → căn hộ
+    2025-12-06 13:37:40,328 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:37:40,328 - langchain_components.memory - INFO - Created new STM for session: <langchain_components.memory.ConversationSTM object at 0x000001CA2EC7B750>
+    2025-12-06 13:37:43,066 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, gia_ban_max: None → 3000000000, khu_vuc: None → Quận 7, property_type: None → căn hộ, transaction_type: None → buy
+    2025-12-06 13:37:43,066 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:37:43,066 - langchain_components.memory - INFO - Created new STM for session: <langchain_components.memory.ConversationSTM object at 0x000001CA2EC2BCE0>
+    2025-12-06 13:37:47,219 - langchain_components.memory - INFO - Updated STM slots: property_type: None → nhà phố, transaction_type: None → buy
+    2025-12-06 13:37:47,219 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.90
+    2025-12-06 13:37:47,219 - langchain_components.memory - INFO - Created new STM for session: <langchain_components.memory.ConversationSTM object at 0x000001CA2E4EFBD0>
+    2025-12-06 13:37:49,149 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=ask_question, confidence=0.90
+    2025-12-06 13:37:49,149 - langchain_components.memory - INFO - Created new STM for session: <langchain_components.memory.ConversationSTM object at 0x000001CA2EDB1850>
+    2025-12-06 13:37:50,864 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, property_type: None → căn hộ
+    2025-12-06 13:37:50,865 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:37:50,865 - langchain_components.memory - INFO - Created new STM for session: <langchain_components.memory.ConversationSTM object at 0x000001CA2EC5E4E0>
+    2025-12-06 13:37:53,220 - langchain_components.memory - INFO - Updated STM slots: gia_ban_min: None → 2000000000, gia_ban_max: None → 3000000000, property_type: None → căn hộ
+    2025-12-06 13:37:53,220 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:37:53,221 - langchain_components.memory - INFO - Created new STM for session: <langchain_components.memory.ConversationSTM object at 0x000001CA2EDCFD90>
+    2025-12-06 13:37:55,973 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7, property_type: None → căn hộ
+    2025-12-06 13:37:55,974 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    Test Results:
+    ------------------------------------------------------------
+      Search intent detection: PASS ✓
+        → Intent: search_apartment, confidence: 0.95
+      Slot extraction via STM: FAIL ✗
+        → so_phong_ngu: expected 2, got None, gia_ban_max: missing, khu_vuc: expected 'Quận 7', got None
+      Greeting/search intent: PASS ✓
+        → Intent: search_apartment
+      Ask question intent: PASS ✓
+        → Intent: ask_question
+      Context preservation: FAIL ✗
+        → First slot not set: None
+      Price extraction: FAIL ✗
+        → Price not extracted
+      Payload structure: PASS ✓
+        → Result structure valid: intent=search_apartment
+    ============================================================
+    Some tests failed! ✗
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+  NLU Chain............................... [91m✗ FAIL[0m (26.3s)
+
+  Testing Search Flow (E2E)...
+    ============================================================
+    Integration Test: Full Search Flow
+    NLU → Decision → Retrieval → Response
+    ============================================================
+    2025-12-06 13:38:03,952 - langchain_components.llm - INFO - Initialized LangChain LLM: gemini-2.5-flash
+    2025-12-06 13:38:03,952 - langchain_components.chains.nlu_chain - INFO - Initialized NLUChain
+    2025-12-06 13:38:03,952 - langchain_components.chains.decision_chain - INFO - Initialized DecisionEngine
+    2025-12-06 13:38:03,954 - langchain_components.llm - INFO - Initialized LangChain LLM: gemini-2.5-flash
+    2025-12-06 13:38:03,958 - langchain_components.retrievers.qdrant_retriever - INFO - Initialized QdrantApartmentRetriever (top_k=5)
+    2025-12-06 13:38:03,958 - langchain_components.chains.response_chain - INFO - Initialized ResponseGenerator
+    2025-12-06 13:38:03,958 - langchain_components.agents.sales_agent_lc - INFO - Initialized LangChainSalesAgent
+      Running: Simple search... 2025-12-06 13:38:03,959 - langchain_components.agents.sales_agent_lc - INFO - [Session test-simple-search] Processing: Tìm căn hộ 2 phòng ngủ ở Quận 7...
+    2025-12-06 13:38:03,959 - langchain_components.memory - INFO - Created new STM for session: test-simple-search
+    2025-12-06 13:38:06,416 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7, property_type: None → căn hộ
+    2025-12-06 13:38:06,416 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:38:06,416 - langchain_components.chains.decision_chain - INFO - All required slots present → SEARCH_LISTINGS with filters: {'so_phong_ngu': 2, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:38:06,416 - langchain_components.chains.response_chain - INFO - Generating response for action: ActionType.SEARCH_LISTINGS
+    2025-12-06 13:38:06,416 - langchain_components.chains.response_chain - INFO - Searching with filters: {'so_phong_ngu': 2, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:38:16,259 - langchain_components.retrievers.qdrant_retriever - INFO - Found 5 apartments matching query
+    2025-12-06 13:38:29,020 - langchain_components.agents.sales_agent_lc - INFO - [Session test-simple-search] Response generated in 25.06s
+    ✓
+      Running: Search with price... 2025-12-06 13:38:29,020 - langchain_components.agents.sales_agent_lc - INFO - [Session test-search-price] Processing: Tìm căn hộ 2 phòng ngủ, giá dưới 3 tỷ, ở Quận 7...
+    2025-12-06 13:38:29,021 - langchain_components.memory - INFO - Created new STM for session: test-search-price
+    2025-12-06 13:38:31,644 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, gia_ban_max: None → 3000000000, khu_vuc: None → Quận 7, property_type: None → căn hộ, transaction_type: None → buy
+    2025-12-06 13:38:31,644 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:38:31,644 - langchain_components.chains.decision_chain - INFO - All required slots present → SEARCH_LISTINGS with filters: {'so_phong_ngu': 2, 'gia_ban_max': 3000000000, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:38:31,644 - langchain_components.chains.response_chain - INFO - Generating response for action: ActionType.SEARCH_LISTINGS
+    2025-12-06 13:38:31,644 - langchain_components.chains.response_chain - INFO - Searching with filters: {'so_phong_ngu': 2, 'gia_ban_max': 3000000000, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:38:32,710 - langchain_components.retrievers.qdrant_retriever - INFO - Found 0 apartments matching query
+    2025-12-06 13:38:32,711 - langchain_components.agents.sales_agent_lc - INFO - [Session test-search-price] Response generated in 3.69s
+    ✓
+      Running: Response has apartments... 2025-12-06 13:38:32,711 - langchain_components.agents.sales_agent_lc - INFO - [Session test-response-apartments] Processing: Tìm căn hộ 2 phòng ngủ Quận 7...
+    2025-12-06 13:38:32,711 - langchain_components.memory - INFO - Created new STM for session: test-response-apartments
+    2025-12-06 13:38:35,205 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, khu_vuc: None → Quận 7, property_type: None → căn hộ, transaction_type: None → buy
+    2025-12-06 13:38:35,206 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:38:35,206 - langchain_components.chains.decision_chain - INFO - All required slots present → SEARCH_LISTINGS with filters: {'so_phong_ngu': 2, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:38:35,206 - langchain_components.chains.response_chain - INFO - Generating response for action: ActionType.SEARCH_LISTINGS
+    2025-12-06 13:38:35,206 - langchain_components.chains.response_chain - INFO - Searching with filters: {'so_phong_ngu': 2, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:38:35,780 - langchain_components.retrievers.qdrant_retriever - INFO - Found 5 apartments matching query
+    2025-12-06 13:38:45,405 - langchain_components.agents.sales_agent_lc - INFO - [Session test-response-apartments] Response generated in 12.69s
+    ✓
+      Running: Multi-turn conversation... 2025-12-06 13:38:45,406 - langchain_components.agents.sales_agent_lc - INFO - [Session test-multi-turn] Processing: Tìm căn hộ 2 phòng ngủ...
+    2025-12-06 13:38:45,406 - langchain_components.memory - INFO - Created new STM for session: test-multi-turn
+    2025-12-06 13:38:47,132 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, property_type: None → căn hộ
+    2025-12-06 13:38:47,132 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:38:47,132 - langchain_components.chains.decision_chain - INFO - Missing slots: ['khu_vuc'] → ASK_SLOT: khu_vuc
+    2025-12-06 13:38:47,132 - langchain_components.chains.response_chain - INFO - Generating response for action: ActionType.ASK_SLOT
+    2025-12-06 13:38:47,132 - langchain_components.agents.sales_agent_lc - INFO - [Session test-multi-turn] Response generated in 1.73s
+    2025-12-06 13:38:47,132 - langchain_components.agents.sales_agent_lc - INFO - [Session test-multi-turn] Processing: Ở Quận 7...
+    2025-12-06 13:38:49,383 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: 2 → 2, khu_vuc: None → Quận 7, property_type: căn hộ → căn hộ, transaction_type: None → buy
+    2025-12-06 13:38:49,383 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:38:49,383 - langchain_components.chains.decision_chain - INFO - All required slots present → SEARCH_LISTINGS with filters: {'so_phong_ngu': 2, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:38:49,383 - langchain_components.chains.response_chain - INFO - Generating response for action: ActionType.SEARCH_LISTINGS
+    2025-12-06 13:38:49,383 - langchain_components.chains.response_chain - INFO - Searching with filters: {'so_phong_ngu': 2, 'khu_vuc': 'Quận 7'}
+    2025-12-06 13:38:50,377 - langchain_components.retrievers.qdrant_retriever - INFO - Found 5 apartments matching query
+    2025-12-06 13:39:00,430 - langchain_components.agents.sales_agent_lc - INFO - [Session test-multi-turn] Response generated in 13.30s
+    ✓
+      Running: Session update... 2025-12-06 13:39:00,431 - langchain_components.agents.sales_agent_lc - INFO - [Session test-session-update] Processing: Tìm căn hộ 3 phòng ngủ...
+    2025-12-06 13:39:00,431 - langchain_components.memory - INFO - Created new STM for session: test-session-update
+    2025-12-06 13:39:02,727 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 3, property_type: None → căn hộ
+    2025-12-06 13:39:02,727 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.90
+    2025-12-06 13:39:02,728 - langchain_components.chains.decision_chain - INFO - Missing slots: ['khu_vuc'] → ASK_SLOT: khu_vuc
+    2025-12-06 13:39:02,728 - langchain_components.chains.response_chain - INFO - Generating response for action: ActionType.ASK_SLOT
+    2025-12-06 13:39:02,728 - langchain_components.agents.sales_agent_lc - INFO - [Session test-session-update] Response generated in 2.30s
+    ✓
+      Running: Response time... 2025-12-06 13:39:02,728 - langchain_components.agents.sales_agent_lc - INFO - [Session test-response-time] Processing: Tìm căn hộ 2 phòng ngủ...
+    2025-12-06 13:39:02,729 - langchain_components.memory - INFO - Created new STM for session: test-response-time
+    2025-12-06 13:39:04,742 - langchain_components.memory - INFO - Updated STM slots: so_phong_ngu: None → 2, property_type: None → căn hộ
+    2025-12-06 13:39:04,743 - langchain_components.chains.nlu_chain - INFO - NLU Result: intent=search_apartment, confidence=0.95
+    2025-12-06 13:39:04,743 - langchain_components.chains.decision_chain - INFO - Missing slots: ['khu_vuc'] → ASK_SLOT: khu_vuc
+    2025-12-06 13:39:04,743 - langchain_components.chains.response_chain - INFO - Generating response for action: ActionType.ASK_SLOT
+    2025-12-06 13:39:04,743 - langchain_components.agents.sales_agent_lc - INFO - [Session test-response-time] Response generated in 2.01s
+    ✓
+    ------------------------------------------------------------
+    Test Results:
+    ------------------------------------------------------------
+      Simple search: PASS ✓
+        → intent ✓, action ✓ (25061ms)
+      Search with price: PASS ✓
+        → Filters: so_phong_ngu ✓, price ✓, khu_vuc ✓
+      Response has apartments: PASS ✓
+        → Found 5 apartments
+      Multi-turn conversation: PASS ✓
+        → Context preserved across turns
+      Session update: PASS ✓
+        → Session: dialog_state ✓, slots ✓, last_intent ✓
+      Response time: PASS ✓
+        → Response time: 2.0s
+    ============================================================
+    All integration tests passed! ✓
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+    D:\1.University\Nam4_2025\DANTN\.venv\Lib\site-packages\langchain_google_genai\chat_models.py:310: UserWarning: Convert_system_message_to_human will be deprecated!
+      warnings.warn("Convert_system_message_to_human will be deprecated!")
+  Search Flow (E2E)....................... [92m✓ PASS[0m (70.3s)
+
+======================================================================
+  Test Summary
+======================================================================
+
+  Total tests: 8
+  Passed: 7
+  Failed: 1
+  Duration: 153.0s
+
+  Failed tests:
+    - NLU Chain
+
+======================================================================
+  ✗ 1 TEST(S) FAILED
+======================================================================
+
