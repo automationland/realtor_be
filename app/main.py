@@ -35,12 +35,11 @@ from app.routers import auth, chat, listings, admin, schedule, data_management
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("Starting Real Estate AI Chatbot Backend")
-    try:
-        if ENV != "production":
-            user_model.Base.metadata.create_all(bind=engine)
-        print("Database tables created successfully.")
-    except Exception as e:
-        print(f"Error creating database tables: {e}")
+    # Database table creation is now handled by Alembic Migrations
+    # if ENV != "production":
+    #    user_model.Base.metadata.create_all(bind=engine)
+    #    print("Database tables created successfully.")
+    print("Database managed by Alembic.")
     yield
     # --- SHUTDOWN ---
     print("Shutting down Real Estate AI Chatbot Backend")
