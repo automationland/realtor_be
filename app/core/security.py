@@ -16,7 +16,6 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # Đổi tokenUrl thành đường dẫn thực tế của API login
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
 
-# Sửa lỗi chính tả: virify -> verify
 def verify_password(plain_password: str, hashed_password: str):
     return pwd_context.verify(plain_password, hashed_password)
 
