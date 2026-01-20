@@ -2,7 +2,7 @@
 Data Management Schemas - Pydantic models for data upload and processing endpoints
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from typing import Any, Dict, List, Optional
 
 # ==================== Data Management Schemas ====================

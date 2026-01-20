@@ -2,11 +2,9 @@
 Qdrant Service - Handle vector database operations
 Refactored to use query_points and Project Settings
 """
-import logging
-import os
 import uuid
 import json
-from typing import List, Dict, Any, Optional, Union
+from typing import List, Dict, Any, Optional
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.models import Distance, VectorParams, PointStruct
 

@@ -1,9 +1,5 @@
 from langchain_core.tools import tool
-from typing import Dict, Any, List, Optional
-from qdrant_client import models
-
-from app.services.qdrant_service import get_qdrant_service, qdrant_service # Use the global instance from updated file
-from app.services.embedding_service import get_embedding_service, embedding_service
+from typing import Optional
 
 @tool
 def search_listings(
@@ -28,81 +24,41 @@ def search_listings(
         Danh sách các căn hộ phù hợp kèm thông tin tóm tắt.
     """
     try:
-        # 1. Build Filter using Qdrant models
-        must_filters = []
-
-        if bedrooms is not None:
-            must_filters.append(
-                models.FieldCondition(
-                    key="so_phong_ngu",
-                    match=models.MatchValue(value=bedrooms)
-                )
-            )
-
-        if district:
-            must_filters.append(
-                models.FieldCondition(
-                    key="khu_vuc",
-                    match=models.MatchValue(value=district)
-                )
-            )
-
-        if price_max is not None:
-             must_filters.append(
-                models.FieldCondition(
-                    key="gia_ban",
-                    range=models.Range(lte=float(price_max))
-                )
-            )
-            
-        if area_min is not None:
-             must_filters.append(
-                models.FieldCondition(
-                    key="dien_tich",
-                    range=models.Range(gte=float(area_min))
-                )
-            )
-
-        query_filter = models.Filter(must=must_filters) if must_filters else None
-
-        # 2. Search using vector (semantic search) + filters
-        # Encode query text
-        # Use global embedding_service or get_instance
-        # The new qdrant_service file imports embedding_service directly.
+        from app.services.apartment_service import apartment_service
         
-        vector = embedding_service.encode([query])[0].tolist()
-
-        # Search
-        results = qdrant_service.query_points(
-            collection_name=qdrant_service.collection_name,
-            query=vector,
-            query_filter=query_filter,
+        # Search using PostgreSQL
+        results = apartment_service.search_apartments(
+            khu_vuc=district,
+            so_phong_ngu=bedrooms,
+            gia_ban_max=price_max,
+            dien_tich_min=area_min,
             limit=5
         )
 
-        if not results.points:
+        if not results:
             return "Không tìm thấy căn hộ nào phù hợp với yêu cầu của bạn."
 
         response_lines = ["Tìm thấy các căn hộ sau:"]
-        for point in results.points:
-            item = point.payload
-            
+        for apartment in results:
             # Format price properly
-            price = item.get('gia_ban', 0)
-            price_str = f"{price / 1_000_000_000:.2f} tỷ" if price >= 1_000_000_000 else f"{price / 1_000_000:.0f} triệu"
+            price = apartment.gia_ban
+            if price:
+                price_str = f"{price / 1_000_000_000:.2f} tỷ" if price >= 1_000_000_000 else f"{price / 1_000_000:.0f} triệu"
+            else:
+                price_str = "Chưa có giá"
             
             # Format area
-            area = item.get('dien_tich', 0)
+            area = apartment.dien_tich or 0
             
             # Extract basic info
-            code = item.get('ma_can', 'N/A')
-            project = item.get('du_an', 'N/A')
-            rooms = item.get('so_phong_ngu', '?')
-            location = item.get('khu_vuc', 'N/A')
+            code = apartment.ma_can or 'N/A'
+            project = apartment.du_an or 'N/A'
+            rooms = apartment.so_phong_ngu or '?'
+            location = apartment.khu_vuc or 'N/A'
             
             line = f"- [{code}] {project} - {rooms}PN - {area}m2 - {price_str} ({location})"
-            if item.get('view'):
-                 line += f" - View: {item['view']}"
+            if apartment.view:
+                line += f" - View: {apartment.view}"
             response_lines.append(line)
 
         return "\n".join(response_lines)

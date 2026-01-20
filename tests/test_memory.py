@@ -19,7 +19,7 @@ sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='repla
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, backend_dir)
 
-from langchain_components.memory import ConversationSTM, STMSlots, get_session_stm, clear_session_stm
+from langchain_components.memory import ConversationSTM, get_session_stm, clear_session_stm
 
 
 class TestMemory:
@@ -122,7 +122,7 @@ class TestMemory:
         if "2" not in context and "Quận 7" not in context:
             return False, "Context missing slot information"
         
-        return True, f"Context string generated successfully"
+        return True, "Context string generated successfully"
 
     def test_get_filters_for_search(self):
         """Test converting slots to search filters."""

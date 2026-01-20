@@ -81,7 +81,7 @@ def test_preserve_existing_khu_vuc():
     record = test_data["data"][0]
     enriched = qdrant._enrich_record_with_location(record, test_data)
 
-    logger.info(f"Original khu_vuc: Quận 9")
+    logger.info("Original khu_vuc: Quận 9")
     logger.info(f"Enriched khu_vuc: {enriched.get('khu_vuc')}")
 
     return enriched.get('khu_vuc') == 'Quận 9'

@@ -108,7 +108,7 @@ class EmbeddingService:
             test_embedding = self._model.encode(["test"], show_progress_bar=False)
             self._vector_dim = test_embedding.shape[1]
             
-            logger.info(f"✓ Model loaded successfully")
+            logger.info("✓ Model loaded successfully")
             logger.info(f"  - Vector dimension: {self._vector_dim}")
             logger.info(f"  - Max sequence length: {self.max_seq_length}")
             

@@ -10,9 +10,7 @@ Usage:
 import os
 import sys
 import io
-import json
 import tempfile
-from pathlib import Path
 
 # Fix encoding for Windows console
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')

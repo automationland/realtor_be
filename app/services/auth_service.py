@@ -1,7 +1,7 @@
 from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
-from fastapi import HTTPException, status
+from fastapi import HTTPException
 from app.models import schemas, user as users_model
 from app.core import security
 
@@ -30,7 +30,7 @@ def create_user(db: Session, user: schemas.UserCreate) -> users_model.User:
     db.add(db_user)
     try:
         db.commit()
-    except IntegrityError as e:
+    except IntegrityError:
         db.rollback()
         # Could be unique constraint on email or username
         raise HTTPException(status_code=400, detail="Integrity error while creating user")

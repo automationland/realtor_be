@@ -10,7 +10,7 @@ Endpoints:
 """
 
 from fastapi import APIRouter, HTTPException
-from typing import Dict, Any
+from typing import Dict
 import uuid
 
 from app.models.chat_schemas import (

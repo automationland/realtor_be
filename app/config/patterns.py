@@ -1,4 +1,3 @@
-import re
 
 GREETING_PATTERNS = [
     r"\b(xin )?chào( bạn| ad| shop| em| anh| chị)?\b",

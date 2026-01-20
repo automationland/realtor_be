@@ -8,7 +8,7 @@ Includes retry logic, token management, and error handling.
 
 import logging
 import os
-from typing import Optional, List, Dict, Any
+from typing import Optional
 import google.generativeai as genai
 from google.generativeai.types import HarmCategory, HarmBlockThreshold
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type

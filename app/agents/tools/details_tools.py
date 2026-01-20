@@ -1,5 +1,5 @@
 from langchain_core.tools import tool
-from typing import Dict, Any, List, Optional
+from typing import List
 from qdrant_client import models
 
 from app.services.qdrant_service import qdrant_service
@@ -47,10 +47,14 @@ def get_listing_details(listing_id: str) -> str:
         price = item.get('gia_ban', 0)
         lines.append(f"Giá bán: {price:,.0f} VND" if price else "Giá bán: Liên hệ")
         
-        if item.get('huong'): lines.append(f"Hướng: {item['huong']}")
-        if item.get('view'): lines.append(f"View: {item['view']}")
-        if item.get('noi_that'): lines.append(f"Nội thất: {item['noi_that']}")
-        if item.get('tien_ich'): lines.append(f"Tiện ích: {item['tien_ich']}")
+        if item.get('huong'):
+            lines.append(f"Hướng: {item['huong']}")
+        if item.get('view'):
+            lines.append(f"View: {item['view']}")
+        if item.get('noi_that'):
+            lines.append(f"Nội thất: {item['noi_that']}")
+        if item.get('tien_ich'):
+            lines.append(f"Tiện ích: {item['tien_ich']}")
         if item.get('text_representation'): 
              # Show a snippet of description if available
              desc = item['text_representation']

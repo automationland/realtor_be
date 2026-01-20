@@ -6,9 +6,11 @@ Real Estate AI Chatbot Backend
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
-
+import os
+from dotenv import load_dotenv
 import logging
 import sys
+load_dotenv()
 
 # Configure logging
 logging.basicConfig(
@@ -27,8 +29,6 @@ from app.core.database import engine
 from app.models import user as user_model  # Import để SQLAlchemy nhận diện được bảng User
 
 # --- IMPORT ROUTERS ---
-# Lưu ý: Đảm bảo các file chat.py, listings.py... đã tồn tại trong thư mục routers
-# Nếu chưa có, hãy tạm thời comment lại để tránh lỗi.
 from app.routers import auth, chat, listings, admin, schedule, data_management
 
 # Lifespan context manager: Xử lý sự kiện khi Start/Stop server
@@ -36,7 +36,8 @@ from app.routers import auth, chat, listings, admin, schedule, data_management
 async def lifespan(app: FastAPI):
     print("Starting Real Estate AI Chatbot Backend")
     try:
-        user_model.Base.metadata.create_all(bind=engine)
+        if ENV != "production":
+            user_model.Base.metadata.create_all(bind=engine)
         print("Database tables created successfully.")
     except Exception as e:
         print(f"Error creating database tables: {e}")
@@ -53,14 +54,19 @@ app = FastAPI(
 )
 
 # Configure CORS
+
+ENV = os.getenv("ENV", "dev")
+allow_origins = ["*"] if ENV != "production" else [
+    # "http://your-frontend.com"
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # TODO: Configure for production
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 # --- INCLUDE ROUTERS ---
 # Auth Router (Quan trọng: phải trỏ vào biến router bên trong file auth)
 app.include_router(auth) 

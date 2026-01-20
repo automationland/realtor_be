@@ -13,3 +13,8 @@ def get_db():
         yield db
     finally:
         db.close()
+
+# Import models to register them with Base
+from app.models.apartment import Apartment
+
+__all__ = ['Base', 'engine', 'SessionLocal', 'get_db', 'Apartment']

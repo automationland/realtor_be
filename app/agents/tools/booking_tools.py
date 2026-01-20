@@ -1,5 +1,4 @@
 from langchain_core.tools import tool
-from typing import Optional
 
 @tool
 def book_appointment(listing_id: str, date: str, time: str, name: str, phone: str) -> str:
