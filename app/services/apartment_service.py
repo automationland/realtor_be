@@ -44,6 +44,23 @@ class ApartmentService:
             db = SessionLocal()
             
             try:
+                # 1. Collect all ma_cans from the input records
+                ma_cans = list(set(record.get('ma_can') for record in records if record.get('ma_can')))
+                
+                # 2. Bulk fetch existing apartments
+                existing_apartments = []
+                # Process in chunks to avoid overwhelming the query IN clause
+                chunk_size = 1000
+                for i in range(0, len(ma_cans), chunk_size):
+                    chunk = ma_cans[i:i + chunk_size]
+                    if chunk:
+                        existing_apartments.extend(
+                            db.query(Apartment).filter(Apartment.ma_can.in_(chunk)).all()
+                        )
+                
+                # 3. Create a map for quick lookup: ma_can -> Apartment object
+                apartment_map = {appt.ma_can: appt for appt in existing_apartments}
+                
                 inserted = 0
                 updated = 0
                 skipped = 0
@@ -55,19 +72,31 @@ class ApartmentService:
                         skipped += 1
                         continue
                     
-                    # Check if apartment already exists
-                    existing = db.query(Apartment).filter(Apartment.ma_can == ma_can).first()
+                    # Check against our local map (which includes DB existing AND newly added in this batch)
+                    existing = apartment_map.get(ma_can)
                     
+                    # Metadata fields to update
+                    meta_fields = {
+                         'original_data': record,
+                         'batch_id': batch_id,
+                         'source_file': source_file,
+                         # Ensure these fields are updated if they exist in record
+                         'ngay_update': record.get('ngay_update')
+                    }
+
                     if existing:
                         # Update existing record
                         for key, value in record.items():
                             if hasattr(existing, key) and key not in ['id', '_id']:
+                                # Only update if value is not None? Or overwrite? 
+                                # Current logic overwrites everything including potentially clearing data if None?
+                                # Original code: setattr(existing, key, value) 
                                 setattr(existing, key, value)
                         
-                        # Update metadata
-                        existing.original_data = record
-                        existing.batch_id = batch_id
-                        existing.source_file = source_file
+                        # Explicitly update metadata
+                        for k, v in meta_fields.items():
+                             if v is not None:
+                                 setattr(existing, k, v)
                         
                         updated += 1
                     else:
@@ -102,8 +131,11 @@ class ApartmentService:
                             'source_file': source_file
                         }
                         
-                        apartment = Apartment(**apartment_data)
-                        db.add(apartment)
+                        new_apartment = Apartment(**apartment_data)
+                        db.add(new_apartment)
+                        
+                        # Add to map so subsequent duplicates in this loop find it!
+                        apartment_map[ma_can] = new_apartment
                         inserted += 1
                 
                 # Commit all changes

@@ -4,7 +4,7 @@
 .env.*.local
 
 # Upload folder - user data
-# upload/
+upload/
 
 .agent/
 # tests/
