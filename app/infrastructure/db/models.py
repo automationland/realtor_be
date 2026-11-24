@@ -1,0 +1,263 @@
+from datetime import date, datetime
+from decimal import Decimal
+
+from geoalchemy2 import Geometry
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Computed,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.infrastructure.db.session import Base
+
+Money = BigInteger
+Pct = Numeric(5, 2)
+Area = Numeric(10, 2)
+
+
+def _updated_at():
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+def _created_at():
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class ProjectRow(Base):
+    __tablename__ = 'project'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, unique=True)
+    name: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str | None] = mapped_column(Text)
+    developer: Mapped[str | None] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
+    ward: Mapped[str | None] = mapped_column(Text)
+    province: Mapped[str | None] = mapped_column(Text)
+    old_address: Mapped[str | None] = mapped_column(Text)
+    location = mapped_column(Geometry('POINT', srid=4326), nullable=True)
+    location_checked: Mapped[bool] = mapped_column(Boolean, server_default='false')
+    is_public: Mapped[bool] = mapped_column(Boolean, server_default='true')
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class ProjectAliasRow(Base):
+    __tablename__ = 'project_alias'
+    alias_norm: Mapped[str] = mapped_column(Text, primary_key=True)
+    alias: Mapped[str] = mapped_column(Text)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey('project.id'))
+    source: Mapped[str | None] = mapped_column(Text)
+    approved_by: Mapped[str | None] = mapped_column(Text)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UnitRow(Base):
+    __tablename__ = 'unit'
+    __table_args__ = (
+        UniqueConstraint('project_id', 'code'),
+        Index('ix_unit_search', 'project_id', 'status', 'unit_type'),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey('project.id'))
+    code: Mapped[str] = mapped_column(Text)
+    zone: Mapped[str | None] = mapped_column(Text)
+    block: Mapped[str | None] = mapped_column(Text)
+    floor: Mapped[int | None] = mapped_column(Integer)
+    unit_type: Mapped[str] = mapped_column(Text)
+    unit_type_raw: Mapped[str | None] = mapped_column(Text)
+    bedrooms: Mapped[int | None] = mapped_column(SmallInteger)
+    directions: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
+    area_net: Mapped[Decimal | None] = mapped_column(Area)
+    area_gross: Mapped[Decimal | None] = mapped_column(Area)
+    land_area: Mapped[Decimal | None] = mapped_column(Area)
+    build_area: Mapped[Decimal | None] = mapped_column(Area)
+    list_price: Mapped[int | None] = mapped_column(Money, index=True)
+    early_price: Mapped[int | None] = mapped_column(Money)
+    price_per_m2: Mapped[int | None] = mapped_column(
+        Money, Computed('list_price / NULLIF(COALESCE(area_net, land_area), 0)', persisted=True)
+    )
+    price_flag: Mapped[str] = mapped_column(Text, server_default='ok')
+    status: Mapped[str] = mapped_column(Text)
+    handover: Mapped[str | None] = mapped_column(Text)
+    bank_support: Mapped[str | None] = mapped_column(Text)
+    policy: Mapped[str | None] = mapped_column(Text)
+    doc_link: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text)
+    source_ref: Mapped[str | None] = mapped_column(Text)
+    source_recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_public: Mapped[bool] = mapped_column(Boolean, server_default='true')
+    internal_note: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class DriveRootRow(Base):
+    __tablename__ = 'drive_root'
+    root_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    link_type: Mapped[str] = mapped_column(Text)
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey('unit.id'))
+    status: Mapped[str] = mapped_column(Text, server_default='new')
+    file_count: Mapped[int | None] = mapped_column(Integer)
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MediaFileRow(Base):
+    __tablename__ = 'media_file'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    drive_file_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    root_id: Mapped[str | None] = mapped_column(ForeignKey('drive_root.root_id'))
+    path: Mapped[str | None] = mapped_column(Text)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey('project.id'), index=True)
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey('unit.id'), index=True)
+    name: Mapped[str | None] = mapped_column(Text)
+    mime: Mapped[str | None] = mapped_column(Text)
+    size: Mapped[int | None] = mapped_column(BigInteger)
+    modified_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    md5: Mapped[str | None] = mapped_column(Text)
+    storage_path: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text, server_default='unknown', index=True)
+    kind_confidence: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    status: Mapped[str] = mapped_column(Text, server_default='new', index=True)
+    error: Mapped[str | None] = mapped_column(Text)
+    is_public: Mapped[bool] = mapped_column(Boolean, server_default='false')
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class PriceSheetRow(Base):
+    __tablename__ = 'price_sheet'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey('unit.id'), index=True)
+    media_file_id: Mapped[int | None] = mapped_column(ForeignKey('media_file.id', ondelete='CASCADE'), index=True)
+    unit_code_read: Mapped[str | None] = mapped_column(Text)
+    sheet_type: Mapped[str] = mapped_column(Text)
+    price_before_vat: Mapped[int | None] = mapped_column(Money)
+    vat_rate: Mapped[Decimal | None] = mapped_column(Pct)
+    vat_amount: Mapped[int | None] = mapped_column(Money)
+    maintenance_fee: Mapped[int | None] = mapped_column(Money)
+    land_use_fee: Mapped[int | None] = mapped_column(Money)
+    discount_pct: Mapped[Decimal | None] = mapped_column(Pct)
+    discount_amount: Mapped[int | None] = mapped_column(Money)
+    total_price: Mapped[int | None] = mapped_column(Money)
+    net_price: Mapped[int | None] = mapped_column(Money)
+    deposit: Mapped[int | None] = mapped_column(Money)
+    loan_bank: Mapped[str | None] = mapped_column(Text)
+    loan_max_pct: Mapped[Decimal | None] = mapped_column(Pct)
+    interest_support_months: Mapped[int | None] = mapped_column(SmallInteger)
+    grace_months: Mapped[int | None] = mapped_column(SmallInteger)
+    valid_from: Mapped[date | None] = mapped_column(Date)
+    valid_to: Mapped[date | None] = mapped_column(Date)
+    check_status: Mapped[str] = mapped_column(Text, server_default='pending')
+    check_note: Mapped[str | None] = mapped_column(Text)
+    confidence: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    field_confidence: Mapped[dict | None] = mapped_column(JSONB)
+    evidence: Mapped[dict | None] = mapped_column(JSONB)
+    extractor: Mapped[str] = mapped_column(Text)
+    extra: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    raw: Mapped[dict | None] = mapped_column(JSONB)
+    verify_status: Mapped[str] = mapped_column(Text, server_default='Chưa xác minh')
+    verified_by: Mapped[str | None] = mapped_column(Text)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+
+    installments: Mapped[list['PaymentInstallmentRow']] = relationship(
+        back_populates='sheet', cascade='all, delete-orphan', order_by='PaymentInstallmentRow.seq'
+    )
+
+
+class PaymentInstallmentRow(Base):
+    __tablename__ = 'payment_installment'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    price_sheet_id: Mapped[int] = mapped_column(ForeignKey('price_sheet.id', ondelete='CASCADE'), index=True)
+    seq: Mapped[int] = mapped_column(SmallInteger)
+    label: Mapped[str | None] = mapped_column(Text)
+    due_text: Mapped[str | None] = mapped_column(Text)
+    due_date: Mapped[date | None] = mapped_column(Date)
+    pct: Mapped[Decimal | None] = mapped_column(Pct)
+    amount: Mapped[int | None] = mapped_column(Money)
+
+    sheet: Mapped[PriceSheetRow] = relationship(back_populates='installments')
+
+
+class FaqRow(Base):
+    __tablename__ = 'faq'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    code: Mapped[str] = mapped_column(Text, unique=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey('project.id'), index=True)
+    topic: Mapped[str] = mapped_column(Text)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text)
+    source_doc: Mapped[str | None] = mapped_column(Text)
+    verify_status: Mapped[str] = mapped_column(Text, server_default='Chưa xác minh')
+    verified_by: Mapped[str | None] = mapped_column(Text)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recheck_at: Mapped[date | None] = mapped_column(Date)
+    is_public: Mapped[bool] = mapped_column(Boolean, server_default='true')
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class LegalNoteRow(Base):
+    __tablename__ = 'legal_note'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey('project.id'), index=True)
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey('unit.id'))
+    content: Mapped[str] = mapped_column(Text)
+    doc_number: Mapped[str | None] = mapped_column(Text)
+    doc_date: Mapped[date | None] = mapped_column(Date)
+    link: Mapped[str | None] = mapped_column(Text)
+    verify_status: Mapped[str] = mapped_column(Text, server_default='Chưa xác minh')
+    verified_by: Mapped[str | None] = mapped_column(Text)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recheck_at: Mapped[date | None] = mapped_column(Date)
+    is_public: Mapped[bool] = mapped_column(Boolean, server_default='true')
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class ParcelRow(Base):
+    __tablename__ = 'parcel'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    unit_id: Mapped[int | None] = mapped_column(ForeignKey('unit.id'), index=True)
+    sheet_no: Mapped[str | None] = mapped_column(Text)
+    parcel_no: Mapped[str | None] = mapped_column(Text)
+    area_cert: Mapped[Decimal | None] = mapped_column(Area)
+    central_meridian: Mapped[str | None] = mapped_column(Text)
+    zone_width: Mapped[str | None] = mapped_column(Text)
+    vertices_vn2000: Mapped[list] = mapped_column(JSONB)
+    geom = mapped_column(Geometry('POLYGON', srid=4326), nullable=True)
+    area_calc: Mapped[Decimal | None] = mapped_column(Area)
+    road_boundary_m: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    land_use: Mapped[str | None] = mapped_column(Text)
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class ImportBatchRow(Base):
+    __tablename__ = 'import_batch'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    kind: Mapped[str] = mapped_column(Text)
+    file_name: Mapped[str | None] = mapped_column(Text)
+    started_by: Mapped[str | None] = mapped_column(Text)
+    rows_ok: Mapped[int] = mapped_column(Integer, server_default='0')
+    rows_error: Mapped[int] = mapped_column(Integer, server_default='0')
+    report: Mapped[dict | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class AuditLogRow(Base):
+    __tablename__ = 'audit_log'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    actor: Mapped[str] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text)
+    entity: Mapped[str] = mapped_column(Text)
+    entity_id: Mapped[str | None] = mapped_column(Text)
+    before: Mapped[dict | None] = mapped_column(JSONB)
+    after: Mapped[dict | None] = mapped_column(JSONB)
+    at: Mapped[datetime] = _created_at()

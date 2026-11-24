@@ -1,0 +1,52 @@
+# requirements.txt
+bcrypt==3.2.0
+# FastAPI
+fastapi
+uvicorn[standard]
+
+# AI & Vector DB
+google-genai
+qdrant-client
+sentence-transformers  # For Vietnamese_Embedding model
+torch  # Required by sentence-transformers
+
+# LangChain Core (pinned versions for compatibility)
+# LangChain Core (latest for create_agent support)
+langchain
+langchain-core
+langchain-community
+langchain-google-genai
+langgraph
+
+
+# Database
+pymongo
+motor
+sqlalchemy
+psycopg2-binary # Driver cho PostgreSQL
+
+
+# Google APIs
+google-api-python-client
+google-auth-oauthlib
+gspread
+
+# Auth
+python-jose[cryptography]
+passlib[bcrypt]
+
+# Data Processing
+pandas
+pytz
+pydantic-settings 
+openpyxl  # Excel file reading (optimized)
+orjson  # Fast JSON serialization (optional but recommended)
+python-multipart  # File upload support
+
+dateparser
+langdetect
+
+pytest
+slowapi
+tenacity
+ijson

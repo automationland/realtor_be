@@ -13,8 +13,10 @@ test_upload/
 # Reference/Documentation folder
 thamkhao/
 
-# Dataset
-data/
+# Dataset (chỉ thư mục data ở gốc repo, KHÔNG phải app/data)
+/data/
+/media/
+/import/
 # Virtual environment
 venv/
 env/
@@ -96,3 +98,7 @@ dmypy.json
 .pyre/
 
 # /tests
+# Deploy secrets
+deploy/.env
+deploy/secrets/
+*-sa.json
