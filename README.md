@@ -1,58 +1,24 @@
-# Real Estate AI Agent - Backend
-
-## Structure
+# Realtor AI Backend
 
 ```
-backend/
-├── app/                       # Application Source Code
-│   ├── __init__.py
-│   ├── main.py                # FastAPI entry
-│   ├── prompt_engineering/    # Prompt management
-│   │   └── __init__.py
-│   ├── core/                  # Core functionality
-│   ├── routers/               # API endpoints
-│   ├── agents/                # AI Agents
-│   ├── services/              # Business Logic
-│   ├── models/                # Schemas & Models
-│   ├── config/                # Configuration
-│   ├── utils/                 # Utilities
-│   └── data/                  # (removed)
-├── data/                      # Static Data & Resources
-│   ├── district_aliases.json
-│   ├── property_types.json
-│   └── dataset/               # Raw datasets
-├── tests/                     # TestsEnvironment variables
-├── requirements.txt
-└── README.md
+app/
+├── domain/            entities, enums, repository ports, domain services (pure Python)
+├── application/       use cases: importing, search, knowledge, agent
+├── infrastructure/    db (SQLAlchemy, repositories), excel, drive, ocr, llm, geo, vector, config
+├── interfaces/        api (public, sale, admin, internal), cli
+└── main.py
+migrations/            Alembic
+tests/                 unit, integration, eval
+deploy/                Dockerfile, docker-compose.yml, .env.example
+scripts/dev.sh         env | build | up | migrate | revision | test | fmt | cli | logs | deploy
+legacy/                previous prototype
 ```
 
-## Setup
+Dependency rule: `interfaces → infrastructure → application → domain`. `domain` and `application` never import SQLAlchemy, FastAPI or SDKs.
 
 ```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-
-
+scripts/dev.sh env && scripts/dev.sh build && scripts/dev.sh up && scripts/dev.sh migrate
+scripts/dev.sh cli import-legacy /import/<file>.xlsx
+scripts/dev.sh cli stats
+scripts/dev.sh test
 ```
-
-## Chạy ứng dụng
-
-```bash
-# Development
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-
-# Production
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
-```
-
-Truy cập:
-
-- API Docs: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-- Health Check: http://localhost:8000/api/v1/health
-
-## Flow
-
-User → Chat Router → Sales Agent → NLU Pipeline → Handler → Services → Response

@@ -1,0 +1,50 @@
+name: realtor-ai
+x-app: &app
+  image: realtor-ai:latest
+  env_file: .env
+  environment:
+    DATABASE_URL: postgresql+psycopg://realtor:${POSTGRES_PASSWORD}@db:5432/realtor
+    MEDIA_DIR: /data/media
+  volumes:
+    - media:/data/media
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: realtor
+      POSTGRES_USER: realtor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U realtor -d realtor"]
+      interval: 5s
+      retries: 20
+
+  api:
+    <<: *app
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        DEV: ${DEV:-0}
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${API_PORT:-8840}:8000
+
+  worker:
+    <<: *app
+    profiles: [jobs]
+    volumes:
+      - media:/data/media
+      - ../import:/import:ro
+    command: ["python", "-m", "app.interfaces.cli", "stats"]
+
+volumes:
+  pgdata:
+  media:
