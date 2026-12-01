@@ -1,0 +1,1 @@
+"""Behavior tests for domain modules."""
