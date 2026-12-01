@@ -1,4 +1,6 @@
 from sqlalchemy import Engine, create_engine
+from collections.abc import Generator
+
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.infrastructure.config import get_settings
@@ -23,3 +25,11 @@ def get_engine() -> Engine:
 def new_session() -> Session:
     get_engine()
     return _factory()
+
+
+def get_db() -> Generator[Session, None, None]:
+    db = new_session()
+    try:
+        yield db
+    finally:
+        db.close()

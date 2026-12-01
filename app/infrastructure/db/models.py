@@ -8,11 +8,13 @@ from sqlalchemy import (
     Computed,
     Date,
     DateTime,
+    CheckConstraint,
     ForeignKey,
     Index,
     Integer,
     Numeric,
     SmallInteger,
+    String,
     Text,
     UniqueConstraint,
     func,
@@ -188,6 +190,56 @@ class PaymentInstallmentRow(Base):
     sheet: Mapped[PriceSheetRow] = relationship(back_populates='installments')
 
 
+class KnowledgeDocumentRow(Base):
+    __tablename__ = 'knowledge_document'
+    __table_args__ = (
+        UniqueConstraint('project_id', 'source_sha256'),
+        CheckConstraint(
+            "status IN ('queued', 'processing', 'pending_review', 'approved', 'rejected', 'failed', 'superseded')",
+            name='ck_knowledge_document_status',
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey('project.id'), index=True)
+    source_filename: Mapped[str] = mapped_column(Text)
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    source_version: Mapped[str] = mapped_column(Text, server_default='unversioned')
+    status: Mapped[str] = mapped_column(Text, server_default='pending_review', index=True)
+    storage_path: Mapped[str | None] = mapped_column(Text)
+    file_ext: Mapped[str | None] = mapped_column(String(12))
+    content_type: Mapped[str | None] = mapped_column(Text)
+    parser_version: Mapped[str | None] = mapped_column(Text)
+    processing_error: Mapped[str | None] = mapped_column(Text)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expected_faq_count: Mapped[int | None] = mapped_column(Integer)
+    extracted_faq_count: Mapped[int] = mapped_column(Integer)
+    review_notes: Mapped[list | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class KnowledgeIngestJobRow(Base):
+    __tablename__ = 'knowledge_ingest_job'
+    __table_args__ = (
+        UniqueConstraint('document_id', name='uq_knowledge_ingest_job_document'),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'retry_wait', 'completed', 'dead_letter')",
+            name='ck_knowledge_ingest_job_status',
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey('knowledge_document.id', ondelete='CASCADE'), index=True)
+    status: Mapped[str] = mapped_column(Text, server_default='queued', index=True)
+    attempts: Mapped[int] = mapped_column(Integer, server_default='0')
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
 class FaqRow(Base):
     __tablename__ = 'faq'
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -197,6 +249,20 @@ class FaqRow(Base):
     question: Mapped[str] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
     source_doc: Mapped[str | None] = mapped_column(Text)
+    domain: Mapped[str] = mapped_column(Text, server_default='housing')
+    document_id: Mapped[int | None] = mapped_column(ForeignKey('knowledge_document.id'), index=True)
+    section_no: Mapped[int | None] = mapped_column(SmallInteger)
+    question_no: Mapped[int | None] = mapped_column(SmallInteger)
+    raw_question: Mapped[str | None] = mapped_column(Text)
+    raw_answer: Mapped[str | None] = mapped_column(Text)
+    source_locator: Mapped[dict | None] = mapped_column(JSONB)
+    content_sha256: Mapped[str | None] = mapped_column(String(64), index=True)
+    qdrant_point_id: Mapped[str | None] = mapped_column(String(36))
+    embedding_model: Mapped[str | None] = mapped_column(Text)
+    embedding_revision: Mapped[str | None] = mapped_column(Text)
+    embedding_status: Mapped[str] = mapped_column(Text, server_default='pending', index=True)
+    embedding_error: Mapped[str | None] = mapped_column(Text)
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     verify_status: Mapped[str] = mapped_column(Text, server_default='Chưa xác minh')
     verified_by: Mapped[str | None] = mapped_column(Text)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
