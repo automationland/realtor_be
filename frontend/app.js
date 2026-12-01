@@ -1,0 +1,224 @@
+
+/* ---------- kết quả Google Search được nạp theo từng truy vấn ---------- */
+let LIST=[];
+
+/* ---------- bản đồ ---------- */
+const map=L.map('map',{zoomControl:false,zoomSnap:0.1,maxZoom:21}).setView([10.772,106.610],13.4);
+const streetLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri, HERE, Garmin, (c) OpenStreetMap contributors, and the GIS user community',maxZoom:21,maxNativeZoom:19}).addTo(map);
+const satelliteLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:21,maxNativeZoom:19});
+const satelliteLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'',maxZoom:21,maxNativeZoom:19,pane:'overlayPane'});
+L.control.zoom({position:'topright'}).addTo(map);
+const ic=h=>L.divIcon({className:'',html:h,iconSize:[0,0]});
+let layers=L.layerGroup().addTo(map);
+function setBasemap(type){const satellite=type==='satellite';if(satellite){if(map.hasLayer(streetLayer))map.removeLayer(streetLayer);if(!map.hasLayer(satelliteLayer))satelliteLayer.addTo(map);if(!map.hasLayer(satelliteLabels))satelliteLabels.addTo(map)}else{if(map.hasLayer(satelliteLabels))map.removeLayer(satelliteLabels);if(map.hasLayer(satelliteLayer))map.removeLayer(satelliteLayer);if(!map.hasLayer(streetLayer))streetLayer.addTo(map)}document.querySelectorAll('[data-basemap]').forEach(button=>{const active=button.dataset.basemap===type;button.classList.toggle('on',active);button.setAttribute('aria-pressed',String(active))});requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
+document.querySelectorAll('[data-basemap]').forEach(button=>button.addEventListener('click',()=>setBasemap(button.dataset.basemap)));
+
+/* ---------- tiện ích ---------- */
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let run=0; // tăng mỗi lần làm lại để huỷ kịch bản cũ
+let lastQuestion="";
+const alive=r=>r===run;
+let state={searched:false,focus:null,tourOn:false,paused:false};
+const sessionId=crypto.randomUUID?.() || `web-${Date.now()}`;
+function escapeHtml(s){return String(s).replace(/[&<>"']+/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]))}
+async function askBackend(q,r){const e=document.createElement("div");e.className="da";e.innerHTML="<span class=\"dots\"><i></i><i></i><i></i></span>";$("dm").appendChild(e);scrollDm();try{const res=await fetch("/api/v1/chat",{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({message:q,session_id:sessionId})});const data=await res.json();if(!res.ok)throw new Error(data.detail||`HTTP ${res.status}`);const text=(data.messages||[]).map(m=>m.content).filter(Boolean).join("\\n")||data.response||"API đã nhận câu hỏi nhưng chưa trả nội dung.";if(alive(r))e.textContent=text}catch(err){if(alive(r))e.textContent=`Không gọi được API chat: ${err.message}`}}
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2600)}
+function scrollDm(){const d=$('dm');d.scrollTop=d.scrollHeight}
+function user(t){const e=document.createElement('div');e.className='du';e.textContent=t;$('dm').appendChild(e);scrollDm()}
+async function ai(html,r,speed=11){
+  const e=document.createElement('div');e.className='da';e.innerHTML='<span class="dots"><i></i><i></i><i></i></span>';$('dm').appendChild(e);scrollDm();
+  await sleep(650);if(!alive(r))return;
+  const tmp=document.createElement('div');tmp.innerHTML=html;const plain=tmp.textContent;
+  for(let i=0;i<=plain.length;i+=3){if(!alive(r))return;e.textContent=plain.slice(0,i);scrollDm();await sleep(speed)}
+  e.innerHTML=html;scrollDm();
+  e.querySelectorAll('.ref').forEach(x=>x.onclick=()=>flashRef(x.dataset.r));
+}
+function chips(arr){$('chips').innerHTML='';arr.forEach(q=>{const b=document.createElement('button');b.textContent=q;b.onclick=()=>ask(q);$('chips').appendChild(b)})}
+let chatPresentation='compact';
+function setChatPresentation(q){const s=q.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase();const property=/\b(nha|can|can ho|bat dong san|bds)\b/.test(s);const action=/\b(tim|goi y|so sanh|tu van|mua|ban|thue|gia|re|duoi|toi da|gan|khoang cach|ma can)\b/.test(s);const housing=(property&&action)||(/\b\d+(?:[.,]\d+)?\s*(ty|ti|trieu)\b/.test(s)&&property);const study=/\b(ccmg|chung chi|on thi|de thi|trac nghiem|luat|phap luat|bo luat|nghi dinh|thong tu|dieu\s+\d+)\b/.test(s);if(housing)chatPresentation='compact';else if(study)chatPresentation='study';$('dock').classList.toggle('study-mode',chatPresentation==='study')}
+function dockOn(q){if(q)setChatPresentation(q);$('hero').classList.add('hide');$('dock').classList.add('on')}
+function live(t){if(t){$('dlive').style.display='';$('dliveT').textContent=t}else $('dlive').style.display='none'}
+
+/* ---------- ghim căn ---------- */
+function drawPins(){layers.clearLayers();
+  LIST.filter(l=>l.ll).forEach(l=>{const m=L.marker(l.ll,{icon:ic('<span class="pin" id="pin'+l.id+'">'+l.id+' · '+escapeHtml(l.price)+'</span>')}).addTo(layers);
+    m.on('click',()=>{stopTour();focus(l.id)})});}
+function selPin(id){LIST.forEach(l=>{const e=$('pin'+l.id);if(e)e.classList.toggle('sel',l.id===id)})}
+function card(l){
+  const source=escapeHtml(l.d||l.w||'Google Search'),title=escapeHtml(l.t),snippet=escapeHtml(l.why||''),price=escapeHtml(l.price||'Giá chưa có trong trích đoạn');
+  const url=safeListingUrl(l.url),images=(l.images||[]).map(safeImageUrl).filter(Boolean).slice(0,8);
+  const photo=images.length?'<img class="detail-photo" src="'+escapeHtml(images[0])+'" alt="Ảnh tin '+title+'" loading="lazy" referrerpolicy="no-referrer"><div class="photo-missing photo-fallback"><span>⌂</span><small>Ảnh từ trang tin hiện không tải được</small></div>':'<div class="photo-missing"><span>⌂</span><small>Trang tin chưa cung cấp ảnh xem trước</small></div>';
+  const gallery=images.length>1?'<div class="property-gallery">'+images.slice(1).map((image,index)=>'<a href="'+escapeHtml(image)+'" target="_blank" rel="noopener noreferrer" aria-label="Mở ảnh '+(index+2)+'"><img src="'+escapeHtml(image)+'" alt="Ảnh căn nhà '+(index+2)+'" loading="lazy" referrerpolicy="no-referrer"></a>').join('')+'</div>':'';
+  const features=[l.propertyType,l.areaSqm?`${l.areaSqm} m²`:null,l.bedrooms?`${l.bedrooms} phòng ngủ`:null,l.bathrooms?`${l.bathrooms} WC`:null].filter(Boolean).map(escapeHtml);
+  const address=l.address||l.coordinates?.display_name;
+  const place=address?'<div class="property-address">⌖ '+escapeHtml(address)+'</div>':'';
+  const location=escapeHtml(l.coordinates?.precision==='address'?'Đã định vị theo địa chỉ':l.ll?'Vị trí gần đúng':'Chưa xác định vị trí căn');
+  return '<div class="ph'+(images.length?' has-photo':'')+'">'+photo+'<span class="pr">'+price+'</span><button class="cl" onclick="hideHov()" aria-label="Đóng chi tiết">✕</button></div>'+gallery+
+  '<div class="pb"><div class="meta">'+source+'<i class="u">TIN NGOÀI · CHƯA XÁC MINH</i></div><h3>'+title+'</h3>'+place+
+  '<div class="specs">'+features.map(item=>'<span>'+item+'</span>').join('')+'<span>'+location+'</span></div><div class="why">'+snippet+'</div>'+
+  '<div class="acts">'+(url?'<a class="btn pri" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Mở tin gốc ↗</a>':'')+'<button class="btn sec" onclick="toast(\'Giá và thông tin lấy từ tin ngoài, chưa được sale xác minh\')">Chưa xác minh</button></div></div>'}
+function safeListingUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
+function safeImageUrl(value){try{const u=new URL(value);return u.protocol==='https:'?u.href:''}catch{return ''}}
+function placeHov(ll){const p=map.latLngToContainerPoint(ll),st=$('stage'),h=$('hov');
+  const W=st.clientWidth,Hh=st.clientHeight,w=h.offsetWidth||360,hh=h.offsetHeight||400;let x=p.x+24,y=p.y-150;
+  if(x+w>W-10)x=p.x-w-16;x=Math.max(10,Math.min(x,W-w-10));if(y<60)y=60;if(y+hh>Hh-12)y=Math.max(60,Hh-hh-12);h.style.left=x+'px';h.style.top=y+'px'}
+function showHov(l){const h=$('hov');state.hovLL=l.ll||null;h.innerHTML=card(l);h.classList.toggle('has-details',true);h.classList.remove('on');void h.offsetWidth;h.classList.add('on');h.querySelectorAll('.detail-photo').forEach(img=>img.addEventListener('error',()=>{img.style.display='none';img.nextElementSibling.style.display='grid'}));h.querySelectorAll('.property-gallery img').forEach(img=>img.addEventListener('error',()=>img.closest('a')?.remove()));if(l.ll)placeHov(l.ll);else{h.style.left='14px';h.style.top='64px'}}
+function hideHov(){$('hov').classList.remove('on')}
+map.on('move zoom',()=>{if($('hov').classList.contains('on')&&state.hovLL)placeHov(state.hovLL)});
+function focus(id,zoom=14.8){const l=LIST.find(x=>x.id===id);if(!l)return;state.focus=id;state.hovLL=l.ll||null;selPin(id);
+  document.querySelectorAll('.rc').forEach(c=>c.classList.toggle('sel',c.dataset.id==id));
+  if(!l.ll){showHov(l);toast('Đang mở chi tiết tin; nguồn chưa có vị trí đủ tin cậy để ghim.');return}
+  map.flyTo([l.ll[0]+0.004,l.ll[1]+0.006],zoom,{duration:1});hideHov();setTimeout(()=>showHov(l),1050)}
+
+/* ---------- dải kết quả ---------- */
+let tab='web';
+function rail(){
+  $('rtabs').innerHTML='<button class="on" type="button">Google Search · '+LIST.length+'</button><button type="button" disabled title="Fallback nội bộ đang pending">Dữ liệu công ty · pending</button>';
+  const svg='<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>';
+  $('cards').innerHTML=LIST.map(l=>{const photo=safeImageUrl(l.images?.[0]);return '<article class="rc ext'+(state.focus==l.id?' sel':'')+'" data-id="'+l.id+'"><div class="rimg">'+(photo?'<img src="'+escapeHtml(photo)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':svg)+'<span class="fav">G</span></div><div class="rb"><span class="p">'+escapeHtml(l.price)+'</span><b>'+escapeHtml(l.t)+'</b><small>'+escapeHtml(l.d)+' · '+escapeHtml(l.s[1])+'</small></div></article>'}).join('');
+  $('cards').querySelectorAll('.rimg img').forEach(img=>img.addEventListener('error',()=>{const fallback=document.createElement('span');fallback.className='rimg-empty';fallback.textContent='⌂';img.replaceWith(fallback)}));
+  $('cards').querySelectorAll('.rc').forEach(c=>c.onclick=()=>{stopTour();focus(Number(c.dataset.id))})
+}
+
+/* ---------- AI tự lướt căn ---------- */
+function stopTour(){state.tourOn=false;$('tour').classList.remove('on');live(null)}
+async function tour(r){const ids=LIST.filter(l=>l.ll).map(l=>l.id);if(!ids.length){stopTour();return}state.tourOn=true;state.paused=false;$('tour').classList.add('on');live('đang chỉ trên bản đồ');
+  $('tourD').innerHTML=ids.map(()=>'<i></i>').join('');$('tourPause').textContent='❚❚ Tạm dừng';
+  for(let i=0;i<ids.length;i++){if(!alive(r)||!state.tourOn)return;
+    $('tourN').textContent=(i+1)+'/'+ids.length;[...$('tourD').children].forEach((e,j)=>e.classList.toggle('on',j<=i));
+    focus(ids[i]);state.skip=false;
+    for(let t=0;t<42;t++){await sleep(100);if(!alive(r)||!state.tourOn)return;if(state.skip)break;while(state.paused){await sleep(150);if(!alive(r)||!state.tourOn)return}}}
+  if(alive(r)&&state.tourOn){stopTour();focus(ids[0])}}
+$('tourPause').onclick=()=>{state.paused=!state.paused;$('tourPause').textContent=state.paused?'▶ Tiếp tục':'❚❚ Tạm dừng'};
+$('tourNext').onclick=()=>{state.skip=true;state.paused=false;$('tourPause').textContent='❚❚ Tạm dừng'};
+
+/* ---------- các kịch bản ---------- */
+function clearOverlay(){map.addLayer(layers);['mode','legend','sheetTitle'].forEach(i=>$(i).classList.remove('on'));$('sheet').classList.remove('on');$('pinfo').classList.remove('on')}
+async function sSearch(r){
+  clearOverlay();stopTour();state.searched=true;state.focus=null;LIST=[];drawPins();$('rail').classList.remove('on');$('cards').replaceChildren();$('rtabs').replaceChildren();live('đang tìm trên Google');
+  try{
+    const response=await fetch('/api/v1/listings/search?q='+encodeURIComponent(lastQuestion)+'&limit=3',{headers:{Accept:'application/json'}});
+    const data=await response.json();if(!response.ok)throw new Error(data.detail||`HTTP ${response.status}`);if(!alive(r))return;
+    LIST=(data.results||[]).map((item,index)=>({id:index+1,ll:item.coordinates?[item.coordinates.lat,item.coordinates.lon]:null,coordinates:item.coordinates||null,price:item.price_text||'Giá chưa có trong trích đoạn',priceVnd:item.price_vnd,title:item.title,t:item.title,w:item.source_domain,d:item.source_domain,url:item.url,why:item.snippet||'Không có mô tả trong kết quả tìm kiếm.',address:item.address,areaSqm:item.area_sqm,bedrooms:item.bedrooms,bathrooms:item.bathrooms,propertyType:item.property_type,images:item.images||[],s:[item.source_domain,item.coordinates?(item.coordinates.precision==='address'?'Đã định vị địa chỉ':'Vị trí gần đúng'):'Chưa định vị được tin này'],m:1,searchRank:item.search_rank}));
+    drawPins();rail();if(LIST.length){$('rail').classList.add('on');const located=LIST.filter(item=>item.ll);if(located.length){const bounds=L.latLngBounds(located.map(item=>item.ll));map.flyToBounds(bounds,{padding:[80,80],maxZoom:15,duration:1.2})}
+      const message=LIST.length===0?'Google Search không trả kết quả phù hợp. Dữ liệu công ty vẫn pending.':`Google Search trả ${LIST.length} tin; ${located.length} tin có thể ghim lên bản đồ thật. Tin chưa định vị sẽ chỉ hiện trong danh sách. Dữ liệu công ty đang pending, chưa dùng làm fallback.`;
+      await ai(escapeHtml(message),r,0);chips(['Căn nào có giá thấp nhất?','Tìm thêm tiện ích gần căn','Quay lại tìm nhà'])
+    }else{await ai('Google Search chưa trả tin phù hợp. Kho căn nội bộ công ty đang pending nên chưa có dữ liệu dự phòng.',r,0);chips(['Thử khu vực khác','Sửa tiêu chí tìm nhà'])}
+    if(LIST.some(item=>item.ll))tour(r);
+  }catch(error){if(alive(r)){await ai(escapeHtml(error.message),r,0);chips(['Thử lại tìm nhà','Đổi khu vực'])}}
+  finally{live(null)}
+}
+async function sAmen(r){await ai('Bản đồ nền đang dùng bản đồ thật. Dữ liệu tiện ích và chỉ đường chưa được nối với nhà cung cấp POI/routing nên mình chưa thể xác nhận khoảng cách tới trường, chợ hoặc trung tâm thương mại.',r);chips(['Mở tin gốc','Tìm nhà ở khu vực khác'])}
+async function sLegal(r){await askBackend(lastQuestion,r);if(alive(r)){await ai('Thông tin trả lời qua trợ lý chat chỉ để tham khảo. API hiện chưa tra cứu hồ sơ pháp lý, quy hoạch hoặc dữ liệu địa chính chính thức theo thửa đất.',r);chips(['Giải thích phí sang tên','Tìm căn khác','Hỏi sale kiểm tra hồ sơ'])}}
+async function sArea(r){await ai('Chưa có ranh thửa và kích thước địa chính đã xác thực nên chưa thể tính diện tích xây dựng hoặc phần lộ giới.',r);chips(['Tìm căn khác','Hỏi sale kiểm tra hồ sơ'])}
+async function sCheap(r){if(!state.searched||!LIST.length){await sSearch(r);return}const priced=LIST.filter(item=>Number.isFinite(item.priceVnd)).sort((a,b)=>a.priceVnd-b.priceVnd);if(!priced.length){await ai('Các trích đoạn Google Search hiện không có giá đọc được để so sánh. Hãy mở tin gốc để kiểm tra giá.',r);return}const cheapest=priced[0];if(cheapest.ll)focus(cheapest.id);await ai(`Trong các tin Google có giá đọc được, tin rẻ nhất là “${escapeHtml(cheapest.t)}” với giá ${escapeHtml(cheapest.price)}. Đây là giá trích từ tin đăng, chưa được sale xác minh.`,r);chips(['Mở tin gốc','So sánh với ngân sách của tôi'])}
+async function sBook(r){await ai('Chức năng gửi yêu cầu cho sale chưa được nối với CRM. Tin đang xem có thể mở từ liên kết nguồn; không có yêu cầu nào được gửi.',r)}
+async function sOther(r){await askBackend(lastQuestion,r);
+  chips(['Ôn thi chứng chỉ môi giới CCMG','Tư vấn thuế phí khi mua nhà','Tìm nhà Bình Tân dưới 7 tỷ'])}
+function backToList(){ask('Quay lại 3 căn')}
+
+function route(q){const s=q.toLowerCase();
+  if(/ccmg|chứng chỉ|ôn thi|môi giới|đề thi/.test(s))return async r=>{await askBackend(q,r);chips(["Ôn tiếp phần pháp luật","Tìm nhà phù hợp","Mua nhà cần giấy tờ gì?"])};
+  if(/quay lại/.test(s))return async r=>{clearOverlay();$('rail').classList.add('on');rail();drawPins();const located=LIST.filter(item=>item.ll);if(located.length)map.flyToBounds(L.latLngBounds(located.map(item=>item.ll)),{padding:[80,80],maxZoom:15,duration:1});await ai(`Dạ, đây là ${LIST.length} tin Google Search vừa tìm được. Kho dữ liệu công ty vẫn pending.`,r);chips(['Căn nào có giá thấp nhất?','Tìm thêm tiện ích gần căn?'])};
+  if(/quy hoạch sử dụng|xem quy hoạch/.test(s)&&state.legal)return sQH;
+  if(/còn bao nhiêu|m²\?|lùi/.test(s))return sArea;
+  if(/đặt lịch|gặp sale|gọi/.test(s))return sBook;
+  if(/so sánh|căn tương tự|tìm căn giống|chi tiết căn|thông tin căn|mã căn/.test(s))return sOther;
+  if(/rẻ|căn 2|căn số 2|mã lò/.test(s))return sCheap;
+  if(/luật|quy hoạch|thuế|phí|pháp lý|sổ|sang tên/.test(s))return sLegal;
+  if(/trường|chợ|bệnh viện|tiện ích|gần/.test(s)&&state.searched)return sAmen;
+  if(/nhà|tìm|tỷ|bình tân|phòng|hẻm|căn|mua/.test(s))return sSearch;
+  return sOther}
+const recentQueries=[];
+function renderRecentQueries(){const host=$('recent-list');host.replaceChildren();if(!recentQueries.length){const p=document.createElement('p');p.className='side-muted';p.textContent='Câu hỏi trong phiên sẽ hiện ở đây';host.append(p);return}for(const query of recentQueries){const b=document.createElement('button');b.className='recent-query';b.type='button';b.title=query;b.textContent=query;b.onclick=()=>ask(query);host.append(b)}}
+async function ask(q){if(!q||!q.trim())return;const normalized=q.trim();const previous=recentQueries.indexOf(normalized);if(previous>=0)recentQueries.splice(previous,1);recentQueries.unshift(normalized);recentQueries.splice(8);renderRecentQueries();const r=++run;lastQuestion=q;dockOn(q);user(q);$('dIn').value='';$('heroIn').value='';
+  if(/gần trường|trường cấp/.test(q.toLowerCase())&&!state.searched){await sSearch(r);if(!alive(r))return;await sleep(900);return ask('Căn này gần trường học không?')}
+  await route(q)(r)}
+
+/* ---------- giọng nói (mô phỏng) ---------- */
+async function voice(text){const r=++run;dockOn(text);stopTour();$('din').style.display='none';$('rec').classList.add('on');$('recL').textContent='';
+  const w=text.split(' ');for(let i=1;i<=w.length;i++){if(!alive(r))return;$('recL').textContent=w.slice(0,i).join(' ');$('recT').textContent='0:0'+Math.min(9,Math.floor(i/2));await sleep(230)}
+  await sleep(600);if(!alive(r))return;$('rec').classList.remove('on');$('din').style.display='';
+  run--;ask('🎤 '+text)}
+$('dMic').onclick=()=>voice(state.searched?'Căn nào rẻ nhất vậy em, so với giá ngoài thị trường thì sao':'Tìm nhà Bình Tân tầm 7 tỷ hẻm xe hơi 4 phòng ngủ');
+$('heroMic').onclick=()=>voice('Tìm nhà Bình Tân tầm 7 tỷ hẻm xe hơi 4 phòng ngủ');
+
+/* ---------- sự kiện ---------- */
+$('heroForm').onsubmit=e=>{e.preventDefault();ask($('heroIn').value||'Nhà Bình Tân tầm 7 tỷ, hẻm xe hơi, 4 phòng ngủ')};
+$('din').onsubmit=e=>{e.preventDefault();ask($('dIn').value)};
+document.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>ask(b.dataset.q));
+$('dmin').onclick=()=>{$('dock').classList.toggle('min');$('dmin').textContent=$('dock').classList.contains('min')?'▴':'▾'};
+function reset(){if(typeof callApi==='function')callApi('POST','/api/v1/chat/reset',{headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sessionId})});recentQueries.length=0;renderRecentQueries();run++;state={searched:false,focus:null,tourOn:false,paused:false};LIST=[];chatPresentation='compact';stopTour();hideHov();clearOverlay();layers.clearLayers();
+  $('rail').classList.remove('on');$('dm').innerHTML='';$('chips').innerHTML='';$('dock').classList.remove('on','min','study-mode');$('hero').classList.remove('hide');
+  $('rec').classList.remove('on');$('din').style.display='';map.setView([10.772,106.610],13.4)}
+$('reset').onclick=reset;
+document.addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;
+  const k=e.key.toLowerCase();
+  if(k=='1')ask('Nhà Bình Tân tầm 7 tỷ, hẻm xe hơi, 4 phòng ngủ');
+  if(k=='2')ask('Căn này gần trường học với bệnh viện không em?');
+  if(k=='3')ask('Có vướng quy hoạch gì không? Mua thì tốn thuế phí bao nhiêu?');
+  if(k=='4')$('dMic').click();
+  if(k=='r')reset()});
+
+/* API workbench: invokes only routes currently mounted by FastAPI. */
+const apiMethods=['get','post','put','patch','delete','options','head'];let apiCatalog=[];const apiLog=[];let accessToken=null,refreshTokenValue=null;
+function uploadHeaders(inputId='admin-key'){const key=$(inputId)?.value.trim();return key?{'X-Admin-Upload-Key':key}:{}}
+function bearerHeaders(){return accessToken?{Authorization:`Bearer ${accessToken}`}:{}}
+async function readJson(res){const t=await res.text();try{return t?JSON.parse(t):null}catch{return {raw:t}}}
+function logApi(method,path,status,duration,body){const shown=JSON.parse(JSON.stringify(body??null));if(path.startsWith('/auth/')){if(shown?.access_token)shown.access_token='[đã ẩn]';if(shown?.refresh_token)shown.refresh_token='[đã ẩn]'}apiLog.unshift({method,path,status,duration,body:shown});$('request-log').innerHTML=apiLog.slice(0,8).map(x=>`<article class="log-entry"><div class="log-entry-head"><span class="method-pill ${x.method==='GET'?'get':''}">${x.method}</span><b>${escapeHtml(x.path)}</b><span class="route-state ${x.status>=200&&x.status<300?'ok':'error'}">${x.status}</span><small>${x.duration} ms</small></div><pre>${escapeHtml(JSON.stringify(x.body,null,2))}</pre></article>`).join('')}
+async function callApi(method,path,options={}){const st=performance.now();try{const res=await fetch(path,{...options,headers:{Accept:'application/json',...(options.headers||{})}});const body=await readJson(res);logApi(method,path,res.status,Math.round(performance.now()-st),body);return {res,body}}catch(e){logApi(method,path,0,Math.round(performance.now()-st),{detail:e.message});return null}}
+function apiStatus(id,result){const e=$(id);if(!e)return;e.textContent=result?`HTTP ${result.res.status}`:'Lỗi kết nối';e.className=`route-state ${result?.res.ok?'ok':'error'}`}
+async function loadApiCatalog(){const status=$('api-catalog-status'),list=$('api-catalog-list');try{const res=await fetch('/openapi.json');if(!res.ok)throw new Error(`HTTP ${res.status}`);const schema=await res.json();apiCatalog=Object.entries(schema.paths||{}).flatMap(([path,methods])=>Object.entries(methods).filter(([m])=>apiMethods.includes(m)).map(([m,op])=>({method:m.toUpperCase(),path,summary:op.summary||op.operationId||'API endpoint',tags:op.tags||[]}))).sort((a,b)=>a.path.localeCompare(b.path)||a.method.localeCompare(b.method));status.textContent=`${apiCatalog.length} route đang đăng ký · đọc từ /openapi.json`;renderApiCatalog()}catch(e){status.textContent=`Không tải được API: ${e.message}`;list.replaceChildren()}}
+function renderApiCatalog(){const list=$('api-catalog-list'),filter=($('api-filter-input').value||'').toLocaleLowerCase('vi');list.replaceChildren();for(const x of apiCatalog.filter(x=>`${x.method} ${x.path} ${x.summary} ${x.tags.join(' ')}`.toLocaleLowerCase('vi').includes(filter))){const row=document.createElement('article');row.className='api-catalog-row';row.textContent=`${x.method}  ${x.path} — ${x.summary} · ${x.tags.join(', ')}`;list.append(row)}}
+function formObject(form){return Object.fromEntries(new FormData(form).entries())}
+async function submitJsonForm(form,path,statusId){const result=await callApi('POST',path,{headers:{'Content-Type':'application/json',...bearerHeaders()},body:JSON.stringify(formObject(form))});apiStatus(statusId,result);return result}
+
+/* Chat and conversation state */
+$('api-session-id').textContent=sessionId;
+$('chat-form').addEventListener('submit',async e=>{e.preventDefault();const message=$('chat-query').value.trim();if(message)apiStatus('status-chat',await callApi('POST','/api/v1/chat',{headers:{'Content-Type':'application/json'},body:JSON.stringify({message,session_id:sessionId})}))});
+$('chat-quick').onclick=async()=>{const message=$('chat-query').value.trim();if(message)apiStatus('status-chat',await callApi('POST','/api/v1/chat/quick',{headers:{'Content-Type':'application/json'},body:JSON.stringify({message,session_id:sessionId})}))};
+$('chat-session').onclick=async()=>apiStatus('status-chat',await callApi('GET',`/api/v1/chat/session/${encodeURIComponent(sessionId)}`));
+$('chat-reset').onclick=async()=>apiStatus('status-chat',await callApi('POST','/api/v1/chat/reset',{headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sessionId})}));
+
+/* Account routes. Tokens stay in this page's memory and are redacted in logs. */
+$('signup-form').addEventListener('submit',async e=>{e.preventDefault();const payload=formObject(e.currentTarget);if(!payload.full_name)delete payload.full_name;apiStatus('status-account',await callApi('POST','/auth/signup',{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}))});
+$('login-form').addEventListener('submit',async e=>{e.preventDefault();const values=formObject(e.currentTarget),body=new URLSearchParams({username:values.username,password:values.password});const result=await callApi('POST','/auth/login',{headers:{'Content-Type':'application/x-www-form-urlencoded'},body});if(result?.res.ok){accessToken=result.body?.access_token||null;refreshTokenValue=result.body?.refresh_token||null}apiStatus('status-account',result)});
+$('account-me').onclick=async()=>apiStatus('status-account',await callApi('GET','/auth/me',{headers:bearerHeaders()}));
+$('account-refresh').onclick=async()=>{if(!refreshTokenValue){apiStatus('status-account',null);toast('Đăng nhập trước để có refresh token.');return}const result=await callApi('POST','/auth/refresh',{headers:{'Content-Type':'application/json'},body:JSON.stringify({refresh_token:refreshTokenValue})});if(result?.res.ok){accessToken=result.body?.access_token||null;refreshTokenValue=result.body?.refresh_token||null}apiStatus('status-account',result)};
+$('account-logout').onclick=()=>{accessToken=null;refreshTokenValue=null;$('status-account').textContent='Token đã xóa';$('status-account').className='route-state idle'};
+
+/* Google web listing search, also available as the main chat workflow. */
+$('search-form').addEventListener('submit',async e=>{e.preventDefault();const q=$('search-query').value.trim(),limit=Math.max(1,Math.min(3,Number($('search-limit').value)||3));apiStatus('status-search',await callApi('GET',`/api/v1/listings/search?q=${encodeURIComponent(q)}&limit=${limit}`))});
+
+/* Knowledge documents: protected by the ingest key. */
+$('knowledge-form').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const result=await callApi('POST','/api/v1/admin/knowledge/documents',{headers:uploadHeaders(),body:fd});apiStatus('status-knowledge',result);if(result?.res.ok&&result.body?.document_id)$('document-id').value=result.body.document_id});
+$('document-status').onclick=async()=>{const id=Number($('document-id').value);if(!id){toast('Nhập mã tài liệu trước.');return}apiStatus('status-knowledge',await callApi('GET',`/api/v1/admin/knowledge/documents/${id}`,{headers:uploadHeaders()}))};
+$('document-retry').onclick=async()=>{const id=Number($('document-id').value);if(!id){toast('Nhập mã tài liệu trước.');return}apiStatus('status-knowledge',await callApi('POST',`/api/v1/admin/knowledge/documents/${id}/retry`,{headers:uploadHeaders()}))};
+
+/* Legacy property catalogue import operations. */
+$('scan-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,fd=new FormData(),file=form.elements.file.files[0],sheet=form.elements.sheet_name.value.trim();fd.append('file',file);const path='/api/v1/data/scan'+(sheet?'?sheet_name='+encodeURIComponent(sheet):'');apiStatus('status-data',await callApi('POST',path,{headers:uploadHeaders('admin-key-data'),body:fd}))});
+$('json-form').addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,fd=new FormData();fd.append('file',form.elements.file.files[0]);const collection=form.elements.collection_name.value.trim();const path='/api/v1/data/upload-json'+(collection?'?collection_name='+encodeURIComponent(collection):'');apiStatus('status-data',await callApi('POST',path,{headers:uploadHeaders('admin-key-data'),body:fd}))});
+$('collection-info').onclick=async()=>{const name=$('collection-name').value.trim(),path='/api/v1/data/collection-info'+(name?'?collection_name='+encodeURIComponent(name):'');apiStatus('status-data',await callApi('GET',path,{headers:uploadHeaders('admin-key-data')}))};
+$('cleanup-files').onclick=async()=>{const days=Math.max(1,Math.min(3650,Number($('cleanup-days').value)||7));if(!confirm(`Dọn các tệp đã tải lên cũ hơn ${days} ngày? Thao tác này xóa tệp cục bộ trong thư mục upload.`))return;apiStatus('status-data',await callApi('DELETE',`/api/v1/data/cleanup?days=${days}`,{headers:uploadHeaders('admin-key-data')}))};
+$('health-check').onclick=async()=>apiStatus('status-health',await callApi('GET','/health'));
+
+$('api-filter-input').addEventListener('input',renderApiCatalog);
+$('clear-log').addEventListener('click',()=>{apiLog.length=0;$('request-log').innerHTML='<div class="log-empty"><span>⌁</span><b>Chưa có request</b><small>Chọn một chức năng API để bắt đầu.</small></div>'});
+/* Keep existing upload/import workflows inside the navigation sidebar. */
+$('upload-faq').append($('api-knowledge'));$('upload-property').append($('api-data'));
+function setUploadSidebar(open){$('upload-sidebar').classList.toggle('open',open);$('upload-sidebar').setAttribute('aria-hidden',String(!open));$('sidebar-toggle').setAttribute('aria-expanded',String(open));document.body.classList.toggle('sidebar-open',open);if(!open&&/^#api-(knowledge|data)$/.test(location.hash))history.replaceState(null,'',location.pathname+location.search);requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
+$('upload-sidebar').addEventListener('transitionend',e=>{if(e.propertyName==='width')map.invalidateSize({pan:false})});
+$('sidebar-toggle').addEventListener('click',()=>setUploadSidebar(!$('upload-sidebar').classList.contains('open')));
+$('sidebar-close').addEventListener('click',()=>setUploadSidebar(false));
+$('sidebar-new-chat').addEventListener('click',reset);
+$('sidebar-find').addEventListener('click',()=>{if(!$('hero').classList.contains('hide'))$('heroIn').focus();else $('dIn').focus()});
+$('sidebar-ccmg').addEventListener('click',()=>ask('Ôn thi chứng chỉ môi giới bất động sản CCMG'));
+$('sidebar-legal').addEventListener('click',()=>ask('Tư vấn pháp lý khi mua nhà'));
+$('sidebar-data-link').addEventListener('click',()=>{const d=$('api-knowledge').closest('details');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'})});
+$('api-open').addEventListener('click',()=>{$('api-tools').classList.add('open');loadApiCatalog()});
+$('api-close').addEventListener('click',()=>{$('api-tools').classList.remove('open');$('admin-key').value='';$('admin-key-data').value='';accessToken=null;refreshTokenValue=null});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('upload-sidebar').classList.contains('open'))setUploadSidebar(false)});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('sidebar-new-chat').click()}});
+setUploadSidebar(window.matchMedia('(min-width: 821px)').matches);

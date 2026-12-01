@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file='.env', extra='ignore')
+    model_config = SettingsConfigDict(env_file='deploy/.env', extra='ignore')
 
     env: str = 'dev'
     log_level: str = 'INFO'
@@ -12,6 +12,22 @@ class Settings(BaseSettings):
     media_dir: str = '/data/media'
     google_sa_file: str = '/run/secrets/drive-sa.json'
     gemini_api_key: str = ''
+    gemini_model: str = 'gemini-3.8-flash'
+    qdrant_url: str = 'http://localhost:6335'
+    qdrant_api_key: str = ''
+    qdrant_faq_collection: str = 'realtor_faq_v1'
+    embedding_model: str = 'AITeamVN/Vietnamese_Embedding'
+    embedding_model_revision: str = 'dea33aa1ab339f38d66ae0a40e6c40e0a9249568'
+    embedding_device: str = 'cpu'
+    embedding_batch_size: int = 16
+    knowledge_ingest_api_key: str = ''
+    knowledge_upload_max_bytes: int = 25 * 1024 * 1024
+    security_secret_key: str = 'replace_with_a_random_secret_at_least_32_bytes'
+    security_algorithm: str = 'HS256'
+    access_token_expire_minutes: int = 30
+    refresh_token_expire_minutes: int = 60 * 24 * 7
+    auth_disabled: bool = False
+    property_qdrant_collection: str = 'real_estate_ai'
 
 
 @lru_cache
