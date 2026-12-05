@@ -1,0 +1,144 @@
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel
+
+
+class Ref(BaseModel):
+    id: int
+    name: str
+
+
+class LatLng(BaseModel):
+    lat: float
+    lng: float
+
+
+class Unit(BaseModel):
+    id: int
+    code: str
+    project: Ref
+    unit_type: str
+    category: str
+    bedrooms: int | None
+    zone: str | None
+    block: str | None
+    floor: int | None
+    directions: list[str]
+    area_net: float | None
+    area_gross: float | None
+    land_area: float | None
+    list_price: int | None
+    early_price: int | None
+    price_per_m2: int | None
+    price_flag: str
+    status: str
+    handover: str | None
+    policy: str | None
+    doc_link: str | None
+    source: str
+    updated_at: datetime
+
+
+class ProjectStats(BaseModel):
+    units: int
+    available: int
+    price_min: int | None
+    price_max: int | None
+    price_median: int | None
+    area_min: float | None
+    area_max: float | None
+    by_type: dict[str, int]
+
+
+class ProjectLinks(BaseModel):
+    google_maps: str
+    website: str | None
+
+
+class Project(BaseModel):
+    id: int
+    code: str
+    name: str
+    developer: str | None
+    address: str | None
+    province: str | None
+    location: LatLng | None
+    links: ProjectLinks
+    stats: ProjectStats
+    updated_at: datetime
+
+
+class WebResult(BaseModel):
+    title: str
+    url: str
+    domain: str
+    snippet: str
+    project_id: int | None
+    fetched_at: datetime | None
+    verified: bool
+
+
+class WebBlock(BaseModel):
+    status: str
+    items: list[WebResult]
+
+
+class UnitPage(BaseModel):
+    items: list[Unit]
+    total: int
+    limit: int
+    offset: int
+
+
+class ProjectPage(BaseModel):
+    items: list[Project]
+    total: int
+    limit: int
+    offset: int
+
+
+class Parsed(BaseModel):
+    project_ids: list[int]
+    project_names: list[str]
+    category: str | None
+    unit_types: list[str]
+    bedrooms: int | None
+    price_min: int | None
+    price_max: int | None
+    area_min: float | None
+    area_max: float | None
+    directions: list[str]
+    location_text: str | None
+    rest: str
+
+
+class Summary(BaseModel):
+    units_total: int
+    projects_total: int
+
+
+class SearchResponse(BaseModel):
+    query: str
+    parsed: Parsed
+    summary: Summary
+    projects: list[Project]
+    units: UnitPage
+    web: WebBlock
+    notes: list[str]
+    took_ms: int
+
+
+class FeatureCollection(BaseModel):
+    type: str
+    features: list[dict[str, Any]]
+
+
+class ErrorBody(BaseModel):
+    code: str
+    message: str
+    field: str | None = None
+
+
+class ErrorResponse(BaseModel):
+    error: ErrorBody

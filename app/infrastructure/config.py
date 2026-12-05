@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     media_dir: str = '/data/media'
     google_sa_file: str = '/run/secrets/drive-sa.json'
     gemini_api_key: str = ''
+    tavily_api_key: str = ''
+    web_search_ttl_days: int = 7
+    web_search_max_results: int = 5
 
 
 @lru_cache
