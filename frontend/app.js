@@ -95,8 +95,9 @@ function rail(){
 }
 
 /* ---------- AI tự lướt căn ---------- */
-function stopTour(){state.tourOn=false;$('tour').classList.remove('on');live(null)}
-async function tour(r){const ids=LIST.filter(l=>l.ll).map(l=>l.id);if(!ids.length){stopTour();return}state.tourOn=true;state.paused=false;$('tour').classList.add('on');live('đang chỉ trên bản đồ');
+function dockMin(on){$('dock').classList.toggle('min',on);$('dmin').textContent=on?'▴':'▾'}
+function stopTour(){state.tourOn=false;$('tour').classList.remove('on');live(null);if(state.autoMin){state.autoMin=false;dockMin(false)}}
+async function tour(r){const ids=LIST.filter(l=>l.ll).map(l=>l.id);if(!ids.length){stopTour();return}state.tourOn=true;state.paused=false;$('tour').classList.add('on');if(!$('dock').classList.contains('min')){state.autoMin=true;dockMin(true)}live('đang chỉ trên bản đồ');
   $('tourD').innerHTML=ids.map(()=>'<i></i>').join('');$('tourPause').textContent='❚❚ Tạm dừng';
   for(let i=0;i<ids.length;i++){if(!alive(r)||!state.tourOn)return;
     $('tourN').textContent=(i+1)+'/'+ids.length;[...$('tourD').children].forEach((e,j)=>e.classList.toggle('on',j<=i));
@@ -159,7 +160,7 @@ function route(q){const s=q.toLowerCase();
   if(/rẻ|căn 2|căn số 2|mã lò/.test(s))return sCheap;
   if(/luật|quy hoạch|thuế|phí|pháp lý|sổ|sang tên/.test(s))return sLegal;
   if(/trường|chợ|bệnh viện|tiện ích|gần/.test(s)&&state.searched)return sAmen;
-  if(/nhà|tìm|tỷ|bình tân|phòng|hẻm|căn|mua/.test(s))return sSearch;
+  if(/nhà|tìm|tỷ|triệu|bình tân|phòng|hẻm|căn|mua|biệt thự|villa|chung cư|liền kề|song lập|đơn lập|đất nền|shophouse|studio|penthouse|duplex|dự án|\d\s*pn\b/.test(s))return sSearch;
   return sOther}
 const recentQueries=[];
 function renderRecentQueries(){const host=$('recent-list');host.replaceChildren();if(!recentQueries.length){const p=document.createElement('p');p.className='side-muted';p.textContent='Câu hỏi trong phiên sẽ hiện ở đây';host.append(p);return}for(const query of recentQueries){const b=document.createElement('button');b.className='recent-query';b.type='button';b.title=query;b.textContent=query;b.onclick=()=>ask(query);host.append(b)}}
@@ -179,7 +180,7 @@ $('heroMic').onclick=()=>voice('Tìm nhà Bình Tân tầm 7 tỷ hẻm xe hơi 
 $('heroForm').onsubmit=e=>{e.preventDefault();ask($('heroIn').value||'Nhà Bình Tân tầm 7 tỷ, hẻm xe hơi, 4 phòng ngủ')};
 $('din').onsubmit=e=>{e.preventDefault();ask($('dIn').value)};
 document.querySelectorAll('.sugg button').forEach(b=>b.onclick=()=>ask(b.dataset.q));
-$('dmin').onclick=()=>{$('dock').classList.toggle('min');$('dmin').textContent=$('dock').classList.contains('min')?'▴':'▾'};
+$('dmin').onclick=()=>{state.autoMin=false;dockMin(!$('dock').classList.contains('min'))};
 function reset(){if(typeof callApi==='function')callApi('POST','/api/v1/chat/reset',{headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:sessionId})});recentQueries.length=0;renderRecentQueries();run++;state={searched:false,focus:null,tourOn:false,paused:false};LIST=[];chatPresentation='compact';stopTour();hideHov();clearOverlay();layers.clearLayers();
   $('rail').classList.remove('on');$('dm').innerHTML='';$('chips').innerHTML='';$('dock').classList.remove('on','min','study-mode');$('hero').classList.remove('hide');
   $('rec').classList.remove('on');$('din').style.display='';map.setView([10.772,106.610],13.4)}
@@ -252,3 +253,5 @@ $('api-close').addEventListener('click',()=>{$('api-tools').classList.remove('op
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('upload-sidebar').classList.contains('open'))setUploadSidebar(false)});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('sidebar-new-chat').click()}});
 setUploadSidebar(window.matchMedia('(min-width: 821px)').matches);
+if(matchMedia('(min-width:821px)').matches){$('upload-sidebar').setAttribute('aria-hidden','false');requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
+$('dIn').addEventListener('focus',()=>{if($('dock').classList.contains('min')){state.autoMin=false;dockMin(false)}});
