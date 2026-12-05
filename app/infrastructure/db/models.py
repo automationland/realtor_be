@@ -365,3 +365,48 @@ class SearchLogRow(Base):
     web_status: Mapped[str | None] = mapped_column(Text)
     took_ms: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = _created_at()
+
+
+class WebListingRow(Base):
+    __tablename__ = 'web_listing'
+    __table_args__ = (
+        Index('ix_web_listing_filter', 'kind', 'status', 'price_vnd'),
+        Index('ix_web_listing_geo', 'location', postgresql_using='gist'),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    url: Mapped[str] = mapped_column(Text, unique=True)
+    domain: Mapped[str] = mapped_column(Text, index=True)
+    title: Mapped[str] = mapped_column(Text)
+    snippet: Mapped[str | None] = mapped_column(Text)
+    image_urls: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default='{}')
+    kind: Mapped[str] = mapped_column(Text, server_default='page')
+    project_id: Mapped[int | None] = mapped_column(ForeignKey('project.id'), index=True)
+    price_vnd: Mapped[int | None] = mapped_column(Money)
+    price_text: Mapped[str | None] = mapped_column(Text)
+    area_m2: Mapped[Decimal | None] = mapped_column(Area)
+    bedrooms: Mapped[int | None] = mapped_column(SmallInteger)
+    category: Mapped[str | None] = mapped_column(Text)
+    unit_types: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default='{}')
+    directions: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default='{}')
+    address: Mapped[str | None] = mapped_column(Text)
+    location = mapped_column(Geometry('POINT', srid=4326, spatial_index=False), nullable=True)
+    location_source: Mapped[str | None] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(Text)
+    query: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default='unverified')
+    first_seen_at: Mapped[datetime] = _created_at()
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class JobRunRow(Base):
+    __tablename__ = 'job_run'
+    __table_args__ = (Index('ix_job_run_name_started', 'name', 'started_at'),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    trigger: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default='running')
+    stats: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    error: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime] = _created_at()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

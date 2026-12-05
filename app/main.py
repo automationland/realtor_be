@@ -10,6 +10,8 @@ from app.infrastructure.config import get_settings
 from app.infrastructure.http.body_limit import RequestBodySizeLimitMiddleware
 from app.interfaces.api import errors, health
 from app.interfaces.api.admin.knowledge_upload import router as knowledge_upload_router
+from app.interfaces.api.admin import jobs as jobs_admin
+from app.interfaces.api.admin import media as media_api
 from app.interfaces.api.public import routes as inventory
 from app.interfaces.api.router import router as api_router
 
@@ -32,6 +34,9 @@ app.include_router(health.router)
 app.include_router(knowledge_upload_router)
 app.include_router(api_router)
 app.include_router(inventory.router)
+app.include_router(jobs_admin.router)
+app.include_router(media_api.admin)
+app.include_router(media_api.public)
 errors.install(app, inventory.PATH_PREFIXES)
 app.mount('/ui', StaticFiles(directory='frontend', html=True), name='frontend')
 app.add_middleware(

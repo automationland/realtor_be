@@ -66,6 +66,7 @@ class Project(BaseModel):
     location: LatLng | None
     links: ProjectLinks
     stats: ProjectStats
+    images: list[str] = []
     updated_at: datetime
 
 
@@ -118,6 +119,37 @@ class Summary(BaseModel):
     projects_total: int
 
 
+class WebLocation(BaseModel):
+    lat: float
+    lng: float
+    source: str | None = None
+
+
+class WebListing(BaseModel):
+    id: int
+    title: str
+    url: str
+    domain: str
+    snippet: str
+    image_urls: list[str]
+    project: Ref | None = None
+    price_vnd: int | None = None
+    price_text: str | None = None
+    area_m2: float | None = None
+    bedrooms: int | None = None
+    unit_types: list[str]
+    directions: list[str]
+    address: str | None = None
+    location: WebLocation | None = None
+    status: str
+    fetched_at: datetime
+
+
+class WebListingPage(BaseModel):
+    items: list[WebListing]
+    total: int
+
+
 class SearchResponse(BaseModel):
     query: str
     parsed: Parsed
@@ -125,6 +157,7 @@ class SearchResponse(BaseModel):
     projects: list[Project]
     units: UnitPage
     web: WebBlock
+    web_listings: WebListingPage
     notes: list[str]
     took_ms: int
 
@@ -142,3 +175,21 @@ class ErrorBody(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorBody
+
+
+class JobInfo(BaseModel):
+    name: str
+    description: str
+    schedule: str
+    last_run: dict[str, Any] | None = None
+
+
+class JobRun(BaseModel):
+    id: int
+    name: str
+    trigger: str
+    status: str
+    stats: dict[str, Any]
+    error: str | None = None
+    started_at: datetime
+    finished_at: datetime | None = None

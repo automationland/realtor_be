@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.entities import UnitFilter, WebHit
 from app.domain.enums import ACTIVE_STATUSES, PriceFlag, UnitStatus, category_of
+from app.infrastructure.db.media import SqlMediaRepository
 from app.infrastructure.db.models import ProjectAliasRow, ProjectRow, SearchLogRow, UnitRow, WebSourceRow
 
 _PRICED = (PriceFlag.OK.value, PriceFlag.EARLY_GT_LIST.value)
@@ -122,9 +123,11 @@ class SqlListingRepository:
                 func.ST_X(ProjectRow.location).label('lng'),
             ).where(ProjectRow.id.in_(ids), ProjectRow.is_public.is_(True))
         ).all()
+        photos = SqlMediaRepository(self.s).project_photos(ids)
         out = {}
         for p, lat, lng in rows:
             out[p.id] = {
+                'images': [x['url'] for x in photos.get(p.id, [])],
                 'id': p.id,
                 'code': p.code,
                 'name': p.name,

@@ -1,6 +1,14 @@
 from typing import Protocol
 
-from app.domain.entities import ImportReport, ProjectDraft, UnitDraft, UnitFilter, WebHit
+from app.domain.entities import (
+    ImportReport,
+    ProjectDraft,
+    UnitDraft,
+    UnitFilter,
+    WebHit,
+    WebListingDraft,
+    WebListingFilter,
+)
 
 
 class ProjectRepository(Protocol):
@@ -57,6 +65,38 @@ class WebSearchProvider(Protocol):
     def search(self, query: str, max_results: int) -> list[WebHit]: ...
 
 
+class WebListingRepository(Protocol):
+    def upsert_many(self, drafts: list[WebListingDraft], ttl_days: int) -> int: ...
+
+    def mark_stale(self) -> int: ...
+
+    def find(self, f: WebListingFilter) -> tuple[list[dict], int]: ...
+
+    def project_location(self, project_id: int) -> tuple[float, float] | None: ...
+
+
+class JobRunRepository(Protocol):
+    def start(self, name: str, trigger: str) -> int: ...
+
+    def finish(self, run_id: int, status: str, stats: dict, error: str | None = None) -> None: ...
+
+    def last_started(self, name: str) -> dict | None: ...
+
+    def recent(self, name: str | None, limit: int) -> list[dict]: ...
+
+
+class MediaRepository(Protocol):
+    def project_exists(self, project_id: int) -> bool: ...
+
+    def add_photo(self, project_id: int, unit_id: int | None, name: str, mime: str, size: int, path: str) -> int: ...
+
+    def get_photo(self, media_id: int) -> dict | None: ...
+
+    def delete_photo(self, media_id: int) -> str | None: ...
+
+    def project_photos(self, project_ids: list[int]) -> dict[int, list[dict]]: ...
+
+
 class UnitOfWork(Protocol):
     projects: ProjectRepository
     units: UnitRepository
@@ -65,6 +105,9 @@ class UnitOfWork(Protocol):
     listings: ListingRepository
     web_cache: WebCacheRepository
     search_logs: SearchLogRepository
+    web_listings: WebListingRepository
+    job_runs: JobRunRepository
+    media: MediaRepository
 
     def __enter__(self) -> 'UnitOfWork': ...
 

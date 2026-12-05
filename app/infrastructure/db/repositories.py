@@ -16,7 +16,9 @@ from app.infrastructure.db.models import (
     ProjectRow,
     UnitRow,
 )
+from app.infrastructure.db.media import SqlMediaRepository
 from app.infrastructure.db.session import new_session
+from app.infrastructure.db.web_listings import SqlJobRunRepository, SqlWebListingRepository
 
 _BATCH = 2000
 
@@ -115,6 +117,9 @@ class SqlUnitOfWork:
         self.listings = SqlListingRepository(self.session)
         self.web_cache = SqlWebCacheRepository(self.session)
         self.search_logs = SqlSearchLogRepository(self.session)
+        self.web_listings = SqlWebListingRepository(self.session)
+        self.job_runs = SqlJobRunRepository(self.session)
+        self.media = SqlMediaRepository(self.session)
         return self
 
     def __exit__(self, *exc) -> None:

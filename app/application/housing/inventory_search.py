@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import asdict, replace
 from urllib.parse import quote
 
-from app.domain.entities import ParsedQuery, UnitFilter, WebHit
+from app.domain.entities import ParsedQuery, UnitFilter, WebHit, WebListingFilter
 from app.domain.enums import UnitStatus
 from app.domain.housing.query_parser import bedroom_types, parse_query
 from app.domain.housing.regions import region_of
@@ -97,6 +97,8 @@ class SearchService:
         t0 = time.perf_counter()
         pq = parse_query(q, self.project_names())
         notes: list[str] = []
+        region = None
+        named_projects = list(pq.project_ids)
         if pq.location_text and not pq.project_ids:
             by_name = set(self._by_location(pq))
             region = region_of(pq.location_text)
@@ -120,6 +122,7 @@ class SearchService:
             projects = uow.listings.project_stats(replace(f, limit=limit, offset=0), None, _MAX_PROJECTS)
             projects_total = uow.listings.count_projects(f)
         web = self._web(q, pq) if use_web else {'status': 'skipped', 'items': []}
+        web_listings = self._saved_web(pq, named_projects, region, limit)
         took = int((time.perf_counter() - t0) * 1000)
         self._log(q, pq, total, projects_total, web, took, channel)
         return {
@@ -129,9 +132,31 @@ class SearchService:
             'projects': [with_links(p) for p in projects],
             'units': {'items': units, 'total': total, 'limit': limit, 'offset': offset},
             'web': web,
+            'web_listings': web_listings,
             'notes': notes,
             'took_ms': took,
         }
+
+    def _saved_web(self, pq: ParsedQuery, named_projects: list[int], region, limit: int) -> dict:
+        f = WebListingFilter(
+            project_ids=named_projects,
+            unit_types=list(pq.unit_types),
+            category=pq.category,
+            bedrooms=pq.bedrooms,
+            price_min=pq.price_min,
+            price_max=pq.price_max,
+            area_min=pq.area_min,
+            area_max=pq.area_max,
+            bbox=region[1] if region and not named_projects else None,
+            limit=limit,
+        )
+        try:
+            with self.uow_factory() as uow:
+                items, total = uow.web_listings.find(f)
+            return {'items': items, 'total': total}
+        except Exception as e:
+            log.warning('saved web listings failed: %s', e)
+            return {'items': [], 'total': 0}
 
     def _web_query(self, q: str, pq: ParsedQuery) -> str:
         if len(pq.project_names) == 1 or (pq.project_names and len(pq.project_ids) <= 3):

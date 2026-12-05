@@ -29,7 +29,7 @@ class TavilySearch:
             WebHit(
                 title=x.get('title') or '',
                 url=x['url'],
-                snippet=(x.get('content') or '')[:300],
+                snippet=(x.get('content') or '')[:600],
                 domain=urlparse(x['url']).netloc.removeprefix('www.'),
             )
             for x in data.get('results', [])

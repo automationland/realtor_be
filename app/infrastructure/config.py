@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     cors_origins: str = ''
     web_search_ttl_days: int = 7
     web_search_max_results: int = 5
+    web_listing_ttl_days: int = 14
+    web_listing_save_on_search: bool = True
+    web_refresh_providers: str = 'tavily'
+    web_refresh_per_project: int = 8
+    web_refresh_max_projects: int = 0
+    jobs_timezone: str = 'Asia/Ho_Chi_Minh'
 
 
 @lru_cache

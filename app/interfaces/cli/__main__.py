@@ -29,6 +29,18 @@ def main(argv=None) -> None:
     worker = sub.add_parser('knowledge-worker')
     worker.add_argument('--once', action='store_true', help='Process at most one queued document and exit.')
     worker.add_argument('--poll-interval', type=float, default=3.0)
+    jobs = sub.add_parser('jobs')
+    jsub = jobs.add_subparsers(dest='jobs_cmd', required=True)
+    jsub.add_parser('list')
+    jrun = jsub.add_parser('run')
+    jrun.add_argument('name')
+    jrun.add_argument('--max-projects', type=int)
+    jhist = jsub.add_parser('history')
+    jhist.add_argument('--name')
+    jhist.add_argument('--limit', type=int, default=20)
+    jsched = jsub.add_parser('scheduler')
+    jsched.add_argument('--once', action='store_true')
+    jsched.add_argument('--poll-interval', type=float, default=60.0)
     a = ap.parse_args(argv)
 
     from app.infrastructure.db.repositories import SqlUnitOfWork
@@ -72,6 +84,28 @@ def main(argv=None) -> None:
         from app.infrastructure.jobs.knowledge_ingest import run_knowledge_worker
 
         _print({'jobs_attempted': run_knowledge_worker(once=a.once, poll_seconds=max(0.5, a.poll_interval))})
+
+    elif a.cmd == 'jobs':
+        from app.interfaces.jobs.base import run_job
+        from app.interfaces.jobs.registry import JOBS, schedule_of
+
+        if a.jobs_cmd == 'list':
+            _print([
+                {'name': j.name, 'schedule': schedule_of(j).describe() if schedule_of(j) else 'off',
+                 'description': j.description}
+                for j in JOBS.values()
+            ])
+        elif a.jobs_cmd == 'run':
+            if a.name not in JOBS:
+                raise SystemExit(f'Unknown job {a.name}; choose from {", ".join(JOBS)}')
+            _print(run_job(JOBS[a.name], 'manual', {'max_projects': a.max_projects}))
+        elif a.jobs_cmd == 'history':
+            with SqlUnitOfWork() as uow:
+                _print(uow.job_runs.recent(a.name, a.limit))
+        else:
+            from app.interfaces.jobs.scheduler import run_scheduler
+
+            run_scheduler(max(5.0, a.poll_interval), a.once)
 
 
 if __name__ == '__main__':
