@@ -97,7 +97,7 @@ function placeHov(ll){const p=map.latLngToContainerPoint(ll),st=$('stage'),h=$('
   const W=st.clientWidth,Hh=st.clientHeight,w=h.offsetWidth||360,hh=h.offsetHeight||400;let x=p.x+24,y=p.y-150;
   if(x+w>W-10)x=p.x-w-16;x=Math.max(10,Math.min(x,W-w-10));if(y<60)y=60;if(y+hh>Hh-12)y=Math.max(60,Hh-hh-12);h.style.left=x+'px';h.style.top=y+'px'}
 function showHov(l){const h=$('hov');state.hovLL=l.ll||null;h.innerHTML=card(l);h.classList.toggle('has-details',true);h.classList.remove('on');void h.offsetWidth;h.classList.add('on');h.querySelectorAll('.detail-photo').forEach(img=>img.addEventListener('error',()=>{img.style.display='none';img.nextElementSibling.style.display='grid'}));h.querySelectorAll('.property-gallery img').forEach(img=>img.addEventListener('error',()=>img.closest('a')?.remove()));if(l.kind==='company')loadNear(l);if(l.ll)placeHov(l.ll);else{h.style.left='14px';h.style.top='64px'}}
-function hideHov(){$('hov').classList.remove('on');nearLayer.clearLayers();if(typeof routeLayer!=='undefined')routeLayer.clearLayers()}
+function hideHov(){$('hov').classList.remove('on')}
 const nearLayer=L.layerGroup().addTo(map);
 const NEAR_IC={center:'📍',townhall:'🏛',school:'🏫',kindergarten:'🧸',university:'🎓',hospital:'🏥',clinic:'⚕️',market:'🧺',supermarket:'🛒',park:'🌳'};
 const NEAR_COLOR={center:'#FBBF24',townhall:'#F472B6',school:'#60A5FA',kindergarten:'#A78BFA',university:'#818CF8',hospital:'#F87171',clinic:'#FB923C',market:'#FBBF24',supermarket:'#34D399',park:'#4ADE80'};
@@ -106,64 +106,74 @@ function dist(m){return m<1000?m+' m':(m/1000).toLocaleString('vi-VN',{maximumFr
 async function nearbyData(l){if(!l?.pid)return null;return NEAR_CACHE[l.pid]||(NEAR_CACHE[l.pid]=await fetch('/api/v1/projects/'+l.pid+'/nearby?per_category=3').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).catch(e=>{delete NEAR_CACHE[l.pid];throw e}))}
 async function loadNear(l){const box=$('near-'+l.pid);if(!box)return;
   try{const d=await nearbyData(l);if(!$('near-'+l.pid))return;
+    showAmenIcons(l,d);
     if(!d.categories.length){box.querySelector('.near-load').textContent=d.project.scan?'Chưa có dữ liệu tiện ích trong bán kính '+dist(d.radius_m)+'.':'Khu vực này chưa được quét tiện ích.';return}
     const cells=d.categories.map(c=>{const it=c.items[0];return '<button type="button" class="near-cell" data-cat="'+escapeHtml(c.category)+'" title="'+escapeHtml(it.name)+'" style="--c:'+(NEAR_COLOR[c.category]||'#93C5FD')+'"><span>'+(NEAR_IC[c.category]||'•')+'</span><b>'+dist(it.distance_m)+'</b><small>'+escapeHtml(SHORT_LABEL[c.category]||c.label)+'</small></button>'}).join('');
-    box.querySelector('.near-load').outerHTML='<div class="near-grid">'+cells+'</div><div class="near-acts"><button type="button" class="near-all">Hiện tất cả tiện ích</button><button type="button" class="near-clear">Ẩn</button></div><div class="near-tip">💬 Hỏi trợ lý: “đường tới bệnh viện”, “trường gần nhất đi bộ bao xa”…</div>';
+    box.querySelector('.near-load').outerHTML='<div class="near-grid">'+cells+'</div><div class="near-acts"><button type="button" class="near-all">Hiện tất cả tiện ích</button><button type="button" class="near-clear">Xóa đường</button></div><div class="near-tip">💬 Hỏi trợ lý: “đường tới bệnh viện”, “trường gần nhất đi bộ bao xa”…</div>';
     box.querySelectorAll('.near-cell').forEach(b=>b.onclick=()=>{state.ctx=l;ask('Chỉ đường tới '+lbl(b.dataset.cat)+' gần nhất')});
     box.querySelector('.near-all').onclick=()=>{state.ctx=l;ask('Hiện tất cả tiện ích quanh dự án')};
-    box.querySelector('.near-clear').onclick=()=>{nearLayer.clearLayers()};
+    box.querySelector('.near-clear').onclick=()=>{clearRoutes();nearLayer.clearLayers()};
   }catch(e){const x=box.querySelector('.near-load');if(x)x.textContent='Không tải được tiện ích: '+e.message}}
 const SHORT_LABEL={townhall:'UBND',school:'Trường học',kindergarten:'Mầm non',university:'Đại học',hospital:'Bệnh viện',clinic:'Phòng khám',market:'Chợ',supermarket:'Siêu thị',park:'Công viên',center:'Trung tâm'};
 const CAT_WORDS=[['kindergarten',/mầm non|nhà trẻ|mẫu giáo/],['university',/đại học|cao đẳng/],['school',/trường(?! đại học| cao đẳng| mầm non)/],['hospital',/bệnh viện/],['clinic',/trạm y tế|phòng khám|y tế/],['townhall',/ubnd|ủy ban|uỷ ban|hành chính/],['market',/chợ/],['supermarket',/siêu thị|tttm|trung tâm thương mại|aeon|lotte|mall/],['park',/công viên/],['center',/trung tâm(?! thương mại)|quận 1|bến thành|hồ gươm|hoàn kiếm/]];
 const NEAR_RX=/trung tâm|quận 1|bến thành|trường|mầm non|nhà trẻ|đại học|cao đẳng|bệnh viện|trạm y tế|phòng khám|ubnd|ủy ban|uỷ ban|chợ|siêu thị|tttm|trung tâm thương mại|công viên|tiện ích|chỉ đường|đường đi|bao xa/;
 function catsOf(s){return CAT_WORDS.filter(([,rx])=>rx.test(s)).map(([c])=>c)}
 function catOf(s){const hit=CAT_WORDS.find(([,rx])=>rx.test(s));return hit?hit[0]:null}
-function ctxProject(){const f=LIST.find(x=>x.id===state.focus&&x.kind==='company');return state.ctx||f||LIST.find(x=>x.kind==='company'&&x.ll&&x.pid)||null}
+function ctxProject(){const f=LIST.find(x=>x.id===state.focus&&x.kind==='company'&&x.ll&&x.pid);return state.ctx||f||LIST.find(x=>x.kind==='company'&&x.ll&&x.pid)||null}
 function lbl(c){return c==='townhall'?'UBND':c==='center'?'trung tâm':(SHORT_LABEL[c]||c).toLowerCase()}
 function fitPad(){const d=$('dock'),open=d.classList.contains('on')&&!d.classList.contains('min')&&innerWidth>820,h=$('hov').classList.contains('on')&&innerWidth>820;return {paddingTopLeft:[open?d.offsetWidth+50:90,100],paddingBottomRight:[h?430:80,200]}}
 function mins(sec){const m=Math.round(sec/60);return m<1?'dưới 1 phút':m+' phút'}
 const routeLayer=L.layerGroup().addTo(map);
-function animateLine(path,opts){const line=L.polyline([path[0]],opts).addTo(routeLayer);const n=path.length,steps=Math.min(40,n);let i=0;
+function animateLine(path,opts,g){const line=L.polyline([path[0]],opts).addTo(g);const n=path.length,steps=Math.min(40,n);let i=0;
   const tick=()=>{i++;line.setLatLngs(path.slice(0,Math.max(2,Math.round(n*i/steps))));if(i<steps)requestAnimationFrame(tick)};requestAnimationFrame(tick);return line}
+const ROUTES=new Map(),ROUTE_COLS=['#1A73E8','#E8710A','#9334E6','#188038','#D93025','#0E9AA7'];let routePid=null;
+function clearRoutes(){ROUTES.clear();routeLayer.clearLayers();routePid=null}
+function routeKey(d){return d.poi.category==='center'?'center':'p'+d.poi.id}
 function drawRoute(d){drawRoutes([d])}
-function drawRoutes(list){routeLayer.clearLayers();nearLayer.clearLayers();let all=[];list.forEach((d,i)=>{all=all.concat(drawOne(d,i===0?'#1A73E8':(NEAR_COLOR[d.poi.category]||'#93C5FD')))});
-  map.flyToBounds(L.latLngBounds(all),{...fitPad(),maxZoom:17,duration:.9})}
-function drawOne(d,lineCol){const path=d.path,col=NEAR_COLOR[d.poi.category]||'#93C5FD',walk=d.mode==='walk';
-  animateLine(path,{color:'#fff',weight:10,opacity:.95,lineCap:'round',lineJoin:'round'});
-  animateLine(path,{color:lineCol,weight:6,opacity:1,lineCap:'round',lineJoin:'round',dashArray:walk?'1 10':null,className:'route-main'});
-  L.marker([d.poi.lat,d.poi.lng],{icon:ic('<div class="near-pt dest" style="--c:'+col+'"><span>'+(NEAR_IC[d.poi.category]||'•')+'</span><b>'+escapeHtml(shortName(d.poi.name))+'</b></div>'),zIndexOffset:600}).addTo(routeLayer);
+function drawRoutes(list){if(!list.length)return;if(routePid!==list[0].project.id){clearRoutes();routePid=list[0].project.id}
+  list.forEach(d=>{const k=routeKey(d),old=ROUTES.get(k);if(old)routeLayer.removeLayer(old.g);
+    const used=new Set([...ROUTES.values()].filter(e=>e!==old).map(e=>e.col));const col=old?old.col:(ROUTE_COLS.find(c=>!used.has(c))||ROUTE_COLS[ROUTES.size%ROUTE_COLS.length]);
+    const g=L.layerGroup().addTo(routeLayer);ROUTES.delete(k);ROUTES.set(k,{d,col,g,pts:drawOne(d,col,g)})});
+  const all=[...ROUTES.values()].flatMap(e=>e.pts);map.flyToBounds(L.latLngBounds(all),{...fitPad(),maxZoom:17,duration:.9})}
+function routeSummary(){if(ROUTES.size<2)return '';return '<br><br>Đang hiện '+ROUTES.size+' tuyến trên bản đồ:<br>'+[...ROUTES.values()].map(({d,col})=>'<span style="color:'+col+'">━</span> '+(NEAR_IC[d.poi.category]||'•')+' '+escapeHtml(shortName(d.poi.name))+': <b>'+dist(d.distance_m)+'</b> · '+mins(d.typical_s??d.duration_s)+(d.mode==='walk'?' đi bộ':'')).join('<br>')}
+function drawOne(d,lineCol,g){const path=d.path,col=NEAR_COLOR[d.poi.category]||'#93C5FD',walk=d.mode==='walk';
+  animateLine(path,{color:'#fff',weight:10,opacity:.95,lineCap:'round',lineJoin:'round'},g);
+  animateLine(path,{color:lineCol,weight:6,opacity:1,lineCap:'round',lineJoin:'round',dashArray:walk?'1 10':null,className:'route-main'},g);
+  L.marker([d.poi.lat,d.poi.lng],{icon:ic('<div class="near-pt dest" style="--c:'+col+'"><span>'+(NEAR_IC[d.poi.category]||'•')+'</span><b>'+escapeHtml(shortName(d.poi.name))+'</b></div>'),zIndexOffset:600}).addTo(g);
   const mid=path[Math.floor(path.length/2)];
-  L.marker(mid,{icon:ic('<div class="route-tag" style="border-color:'+lineCol+'">'+(walk?'🚶':'🛵')+' <b style="color:'+lineCol+'">'+mins(d.typical_s??d.duration_s)+'</b> · '+dist(d.distance_m)+'</div>'),zIndexOffset:700}).addTo(routeLayer);
+  L.marker(mid,{icon:ic('<div class="route-tag" style="border-color:'+lineCol+'">'+(walk?'🚶':'🛵')+' <b style="color:'+lineCol+'">'+mins(d.typical_s??d.duration_s)+'</b> · '+dist(d.distance_m)+'</div>'),zIndexOffset:700}).addTo(g);
   const ends=[[d.project.lat,d.project.lng],[d.poi.lat,d.poi.lng]];
-  L.polyline([ends[0],path[0]],{color:'#9CA3AF',weight:3,dashArray:'2 6',opacity:.9}).addTo(routeLayer);
-  L.polyline([path[path.length-1],ends[1]],{color:'#9CA3AF',weight:3,dashArray:'2 6',opacity:.9}).addTo(routeLayer);
+  L.polyline([ends[0],path[0]],{color:'#9CA3AF',weight:3,dashArray:'2 6',opacity:.9}).addTo(g);
+  L.polyline([path[path.length-1],ends[1]],{color:'#9CA3AF',weight:3,dashArray:'2 6',opacity:.9}).addTo(g);
   return path.concat(ends)}
+function showAmenIcons(l,d){if(d&&d.categories.length)drawNear(l,d.categories,true,true,true)}
 async function sNearby(r){const l=ctxProject();const s=lastQuestion.toLowerCase();
   if(!l){await ai('Anh/chị chọn một dự án trên bản đồ trước, em sẽ chỉ đường tới trường, bệnh viện, UBND… quanh đó nhé.',r);return}
   if(!l.ll||!l.pid){await ai(`Dự án <b>${escapeHtml(l.t)}</b> chưa có tọa độ nên em chưa chỉ đường được.`,r);return}
-  let cat=catOf(s),mode=/đi bộ/.test(s)?'walk':(/lái xe|xe máy|ô tô|oto/.test(s)?'drive':null);
+  const pend=state.pendingPoi&&state.pendingPoi.pid===l.pid?state.pendingPoi:null;state.pendingPoi=null;
+  let cat=pend?pend.cat:catOf(s),mode=/đi bộ/.test(s)?'walk':(/lái xe|xe máy|ô tô|oto/.test(s)?'drive':null);
   if(!cat&&state.lastRoute&&(mode||/khác|tiếp|thứ 2|nữa/.test(s)))cat=state.lastRoute.cat;
-  const many=catsOf(s);if(many.length>1)return sMultiRoute(r,l,many,mode||'drive');
+  const many=pend?[]:catsOf(s);if(many.length>1)return sMultiRoute(r,l,many,mode||'drive');
   if(!cat)return sNearbyAll(r);
   if(!mode)mode=state.lastRoute&&state.lastRoute.cat===cat?state.lastRoute.mode:'drive';
   let d;try{d=await nearbyData(l)}catch(e){await ai('Không tải được dữ liệu tiện ích: '+escapeHtml(e.message),r);return}
   if(cat==='center')return sCenter(r,l,mode);
   const c=d.categories.find(x=>x.category===cat);
   if(!c){await ai(`Trong bán kính ${dist(d.radius_m)} quanh <b>${escapeHtml(l.t)}</b> em chưa thấy ${escapeHtml(lbl(cat))} trên dữ liệu OpenStreetMap.`,r);chips(nearChips(d,cat));return}
-  let idx=0;if(state.lastRoute&&state.lastRoute.cat===cat&&state.lastRoute.pid===l.pid&&/khác|tiếp|thứ 2|nữa/.test(s))idx=(state.lastRoute.idx+1)%c.items.length;
+  let idx=0;if(pend)idx=Math.min(pend.idx,c.items.length-1);else if(state.lastRoute&&state.lastRoute.cat===cat&&state.lastRoute.pid===l.pid&&/khác|tiếp|thứ 2|nữa/.test(s))idx=(state.lastRoute.idx+1)%c.items.length;
   else if(state.lastRoute&&state.lastRoute.cat===cat&&state.lastRoute.pid===l.pid&&mode!==state.lastRoute.mode)idx=state.lastRoute.idx;
   const poi=c.items[idx];live('đang tìm đường');
   try{const res=await fetch('/api/v1/projects/'+l.pid+'/route?poi_id='+poi.id+'&mode='+mode);const rd=await res.json();if(!res.ok)throw new Error(rd.error?.message||'HTTP '+res.status);if(!alive(r))return;
     state.lastRoute={pid:l.pid,cat,idx,mode};drawRoute(rd);
     const how=mode==='walk'?'đi bộ':'xe máy/ô tô';
-    await ai(`Từ <b>${escapeHtml(l.t)}</b> tới <b>${escapeHtml(poi.name)}</b>: <b>${dist(rd.distance_m)}</b> đường đi, khoảng <b>${mins(rd.typical_s??rd.duration_s)}</b> ${how} (đường chim bay ${dist(rd.straight_m)}).`,r);
-    chips([mode==='walk'?'Lái xe thì sao?':'Đi bộ thì sao?',...(c.items.length>1?[(SHORT_LABEL[cat]||'Chỗ')+' khác gần đó']:[]),...nearChips(d,cat).slice(0,2),'Hiện tất cả tiện ích'])}
+    await ai(`Từ <b>${escapeHtml(l.t)}</b> tới <b>${escapeHtml(poi.name)}</b>: <b>${dist(rd.distance_m)}</b> đường đi, khoảng <b>${mins(rd.typical_s??rd.duration_s)}</b> ${how} (đường chim bay ${dist(rd.straight_m)}).${routeSummary()}`,r);
+    chips([mode==='walk'?'Lái xe thì sao?':'Đi bộ thì sao?',...(c.items.length>1?[(SHORT_LABEL[cat]||'Chỗ')+' khác gần đó']:[]),...nearChips(d,cat).slice(0,2),...(ROUTES.size>1?['Xóa các đường']:[]),'Hiện tất cả tiện ích'])}
   catch(e){if(alive(r))await ai('Chưa chỉ đường được: '+escapeHtml(e.message),r)}finally{live(null)}}
 async function sCenter(r,l,mode){live('đang tìm đường');
   try{const res=await fetch('/api/v1/projects/'+l.pid+'/route?to=center&mode='+mode);const rd=await res.json();if(!res.ok)throw new Error(rd.error?.message||rd.detail?.message||'HTTP '+res.status);if(!alive(r))return;
     state.lastRoute={pid:l.pid,cat:'center',idx:0,mode};drawRoute(rd);const how=mode==='walk'?'đi bộ':'xe máy/ô tô';
-    await ai(`Từ <b>${escapeHtml(l.t)}</b> tới <b>${escapeHtml(rd.poi.name)}</b>: <b>${dist(rd.distance_m)}</b> đường đi, khoảng <b>${mins(rd.typical_s??rd.duration_s)}</b> ${how} (đường chim bay ${dist(rd.straight_m)}).`,r);
-    chips([mode==='walk'?'Lái xe thì sao?':'Đi bộ thì sao?','Đường tới trường và UBND','Đường tới bệnh viện','Hiện tất cả tiện ích'])}
+    await ai(`Từ <b>${escapeHtml(l.t)}</b> tới <b>${escapeHtml(rd.poi.name)}</b>: <b>${dist(rd.distance_m)}</b> đường đi, khoảng <b>${mins(rd.typical_s??rd.duration_s)}</b> ${how} (đường chim bay ${dist(rd.straight_m)}).${routeSummary()}`,r);
+    chips([mode==='walk'?'Lái xe thì sao?':'Đi bộ thì sao?','Đường tới trường và UBND','Đường tới bệnh viện',...(ROUTES.size>1?['Xóa các đường']:[]),'Hiện tất cả tiện ích'])}
   catch(e){if(alive(r))await ai('Chưa chỉ đường được: '+escapeHtml(e.message),r)}finally{live(null)}}
 async function sMultiRoute(r,l,cats,mode){let d;try{d=await nearbyData(l)}catch(e){await ai('Không tải được dữ liệu tiện ích: '+escapeHtml(e.message),r);return}
   const have=cats.filter(c=>c==='center'||d.categories.some(x=>x.category===c)),miss=cats.filter(c=>!have.includes(c));
@@ -174,12 +184,12 @@ async function sMultiRoute(r,l,cats,mode){let d;try{d=await nearbyData(l)}catch(
   if(!ok.length){await ai('Dịch vụ chỉ đường đang bận, anh/chị thử lại sau nhé.',r);return}
   state.lastRoute=null;drawRoutes(ok);const how=mode==='walk'?'đi bộ':'xe máy/ô tô';
   const lines=ok.map(x=>`${NEAR_IC[x.poi.category]||'•'} <b>${escapeHtml(x.poi.name)}</b>: ${dist(x.distance_m)}, khoảng <b>${mins(x.typical_s??x.duration_s)}</b>`).join('<br>');
-  await ai(`Từ <b>${escapeHtml(l.t)}</b> (${how}):<br>${lines}${miss.length?`<br>Chưa có dữ liệu ${miss.map(lbl).join(', ')} trong khu vực.`:''}`,r);
+  await ai(`Từ <b>${escapeHtml(l.t)}</b> (${how}):<br>${lines}${miss.length?`<br>Chưa có dữ liệu ${miss.map(lbl).join(', ')} trong khu vực.`:''}${ROUTES.size>ok.length?routeSummary():''}`,r);
   chips([mode==='walk'?'Lái xe thì sao? (cả '+have.map(lbl).join(' và ')+')':'Đi bộ tới '+have.map(lbl).join(' và '),...nearChips(d,null).slice(0,2),'Hiện tất cả tiện ích'])}
 function nearChips(d,except){const order=['hospital','school','townhall','supermarket','market','kindergarten','park','clinic','university'];return order.filter(c=>c!==except&&d.categories.some(x=>x.category===c)).slice(0,3).map(c=>'Đường tới '+lbl(c))}
 async function sNearbyAll(r){const l=ctxProject();if(!l||!l.pid||!l.ll){await ai('Anh/chị chọn một dự án có vị trí trên bản đồ trước nhé.',r);return}
   let d;try{d=await nearbyData(l)}catch(e){await ai('Không tải được dữ liệu tiện ích: '+escapeHtml(e.message),r);return}
-  if(!alive(r))return;routeLayer.clearLayers();drawNear(l,d.categories,true,true);
+  if(!alive(r))return;drawNear(l,d.categories,true,true);
   const lines=d.categories.map(c=>`${NEAR_IC[c.category]||'•'} ${escapeHtml(SHORT_LABEL[c.category]||c.label)}: <b>${escapeHtml(c.items[0].name)}</b> · ${dist(c.items[0].distance_m)}`).join('<br>');
   await ai(`Quanh <b>${escapeHtml(l.t)}</b> (chim bay, gần nhất mỗi loại):<br>${lines}<br>Anh/chị muốn em chỉ đường tới đâu? Có thể bấm icon trên bản đồ hoặc nói “đường tới bệnh viện”.`,r);
   chips(nearChips(d,null).concat(['Đi bộ tới trường gần nhất']))}
@@ -187,13 +197,13 @@ async function suggestNearby(l){const r=++run;let d;try{d=await nearbyData(l)}ca
   const top=['hospital','school','townhall','supermarket'].map(c=>d.categories.find(x=>x.category===c)).filter(Boolean).map(c=>`${NEAR_IC[c.category]} ${dist(c.items[0].distance_m)} tới ${escapeHtml(lbl(c.category))}`);
   await ai(`📍 <b>${escapeHtml(l.t)}</b> · ${escapeHtml(l.price)} · ${l.stats?.units??''} căn khớp.<br>Gần đây: ${top.join(' · ')}.<br>Anh/chị muốn em chỉ đường tới đâu?`,r);
   chips(nearChips(d,null).concat(['Hiện tất cả tiện ích']))}
-async function routeToPoi(l,cat,it){const d=await nearbyData(l);const c=d.categories.find(x=>x.category===cat);const idx=Math.max(0,c.items.findIndex(x=>x.id===it.id));state.lastRoute={pid:l.pid,cat,idx:(idx-1+c.items.length)%c.items.length,mode:'drive'};ask('Chỉ đường tới '+lbl(cat)+' khác: '+it.name)}
-function pick(id){stopTour();focus(id);const l=LIST.find(x=>x.id===id);if(l&&l.kind==='company'){state.ctx=l;state.lastRoute=null;routeLayer.clearLayers();if(!$('dock').classList.contains('on'))return;setTimeout(()=>suggestNearby(l),1150)}}
-function drawNear(l,cats,all,iconsOnly){nearLayer.clearLayers();const from=l.ll,pts=[from];
+async function routeToPoi(l,cat,it){const d=await nearbyData(l);const c=d.categories.find(x=>x.category===cat);const idx=Math.max(0,c.items.findIndex(x=>x.id===it.id));state.pendingPoi={pid:l.pid,cat,idx};ask('Chỉ đường tới '+it.name)}
+function pick(id){stopTour();focus(id);const l=LIST.find(x=>x.id===id);if(l&&l.kind==='company'){state.ctx=l;if(routePid!==l.pid){state.lastRoute=null;clearRoutes();nearLayer.clearLayers()}if(!$('dock').classList.contains('on'))return;setTimeout(()=>suggestNearby(l),1150)}}
+function drawNear(l,cats,all,iconsOnly,noFit){nearLayer.clearLayers();const from=l.ll,pts=[from];
   cats.forEach(c=>(all?c.items:c.items.slice(0,1)).forEach((it,i)=>{const to=[it.lat,it.lng],col=NEAR_COLOR[c.category]||'#93C5FD';pts.push(to);
     if(!iconsOnly)L.polyline([from,to],{color:col,weight:i?2:3,opacity:i?.55:.95,dashArray:'7 7',className:'near-line'}).addTo(nearLayer);
     L.marker(to,{icon:ic('<div class="near-pt'+(cats.length>1?' compact':'')+'" style="--c:'+col+'"><span>'+(NEAR_IC[c.category]||'•')+'</span><b>'+escapeHtml(shortName(it.name))+' · '+dist(it.distance_m)+'</b></div>'),zIndexOffset:300}).on('click',()=>{state.ctx=l;routeToPoi(l,c.category,it)}).addTo(nearLayer)}));
-  if(pts.length>1)map.flyToBounds(L.latLngBounds(pts),{...fitPad(),maxZoom:16,duration:.9})}
+  if(pts.length>1&&!noFit)map.flyToBounds(L.latLngBounds(pts),{...fitPad(),maxZoom:16,duration:.9})}
 map.on('move zoom',()=>{if($('hov').classList.contains('on')&&state.hovLL)placeHov(state.hovLL)});
 function focus(id,zoom=14.8){const l=LIST.find(x=>x.id===id);if(!l)return;state.focus=id;state.hovLL=l.ll||null;selPin(id);
   document.querySelectorAll('.rc').forEach(c=>c.classList.toggle('sel',c.dataset.id==id));
@@ -236,7 +246,7 @@ function webRail(l){const url=safeListingUrl(l.url),dom=String(l.d||'web'),photo
 function coRail(l){return '<article class="rc co'+(state.focus==l.id?' sel':'')+'" data-id="'+l.id+'"><div class="rimg"><img src="'+escapeHtml(coImages(l)[0]||DEFAULT_PROJECT_IMG)+'" alt="" loading="lazy"></div><div class="rb"><div class="wtop"><span class="wav co">C</span><span class="wdom">Kho công ty</span><span class="wtag co">'+l.stats.units+' căn</span></div>'+
   '<span class="p">'+escapeHtml(l.price)+'</span><b>'+escapeHtml(l.t)+'</b><small>'+escapeHtml(l.s[1])+(l.webListings?.length?' · '+l.webListings.length+' tin web':'')+'</small></div></article>'}
 async function sSearch(r){
-  clearOverlay();stopTour();state.searched=true;state.focus=null;state.ctx=null;state.lastRoute=null;routeLayer.clearLayers();nearLayer.clearLayers();LIST=[];drawPins();$('rail').classList.remove('on');$('cards').replaceChildren();$('rtabs').replaceChildren();live('đang tìm trong kho công ty và trên Google');
+  clearOverlay();stopTour();state.searched=true;state.focus=null;state.ctx=null;state.lastRoute=null;clearRoutes();nearLayer.clearLayers();LIST=[];drawPins();$('rail').classList.remove('on');$('cards').replaceChildren();$('rtabs').replaceChildren();live('đang tìm trong kho công ty và trên Google');
   try{
     const q=encodeURIComponent(lastQuestion);
     const [coRes,webRes]=await Promise.allSettled([
@@ -291,6 +301,7 @@ function route(q){const s=q.toLowerCase();
   if(/so sánh|căn tương tự|tìm căn giống|chi tiết căn|thông tin căn|mã căn/.test(s))return sOther;
   if(/rẻ|căn 2|căn số 2|mã lò/.test(s))return sCheap;
   if(/luật|quy hoạch|thuế|phí|pháp lý|sổ|sang tên/.test(s))return sLegal;
+  if(/(xóa|xoá|bỏ|ẩn) (các |hết )?(đường|tuyến)/.test(s)&&state.searched)return async r=>{clearRoutes();await ai('Đã xóa các đường đi trên bản đồ, icon tiện ích vẫn giữ để anh/chị bấm tiếp.',r);chips(['Đường tới bệnh viện','Đường tới trường học','Đường tới trung tâm'])};
   if(/tất cả tiện ích|các tiện ích|tiện ích (quanh|xung quanh|gần)/.test(s)&&state.searched)return sNearbyAll;
   if(state.searched&&(NEAR_RX.test(s)||(state.lastRoute&&/^(🎤 )?(đi bộ|lái xe|xe máy)|thì sao\??$|khác gần đó/.test(s))))return sNearby;
   if(/trường|chợ|bệnh viện|tiện ích|gần/.test(s)&&state.searched)return sAmen;
