@@ -223,3 +223,29 @@ class NearbyResponse(BaseModel):
     radius_m: int
     categories: list[NearbyCategory]
     note: str
+
+
+class RoutePoint(BaseModel):
+    id: int
+    name: str
+    lat: float
+    lng: float
+
+
+class RoutePoi(RoutePoint):
+    category: str
+    label: str
+
+
+class RouteResponse(BaseModel):
+    project: RoutePoint
+    poi: RoutePoi
+    mode: str
+    distance_m: int
+    duration_s: int
+    typical_s: int
+    straight_m: int
+    provider: str
+    cached: bool
+    path: list[list[float]]
+    note: str

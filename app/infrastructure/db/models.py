@@ -432,3 +432,17 @@ class PoiScanRow(Base):
     found: Mapped[int] = mapped_column(Integer, server_default='0')
     status: Mapped[str] = mapped_column(Text)
     scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RouteCacheRow(Base):
+    __tablename__ = 'route_cache'
+    __table_args__ = (UniqueConstraint('mode', 'from_key', 'to_key', name='uq_route_cache_key'),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    mode: Mapped[str] = mapped_column(Text)
+    from_key: Mapped[str] = mapped_column(Text)
+    to_key: Mapped[str] = mapped_column(Text)
+    distance_m: Mapped[int] = mapped_column(Integer)
+    duration_s: Mapped[int] = mapped_column(Integer)
+    provider: Mapped[str] = mapped_column(Text)
+    path = mapped_column(Geometry('LINESTRING', srid=4326, spatial_index=False), nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

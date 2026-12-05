@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     nearby_rescan_days: int = 30
     nearby_scan_max_projects: int = 0
     nearby_scan_pause_s: float = 5.0
+    route_cache_days: int = 30
 
 
 @lru_cache

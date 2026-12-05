@@ -108,6 +108,14 @@ class PoiRepository(Protocol):
 
     def nearby(self, lat: float, lng: float, radius_m: int, per_category: int) -> list[dict]: ...
 
+    def get(self, poi_id: int) -> dict | None: ...
+
+
+class RouteCacheRepository(Protocol):
+    def get(self, mode: str, a: tuple[float, float], b: tuple[float, float], max_age_days: int): ...
+
+    def put(self, a: tuple[float, float], b: tuple[float, float], r) -> None: ...
+
 
 class UnitOfWork(Protocol):
     projects: ProjectRepository
@@ -121,6 +129,7 @@ class UnitOfWork(Protocol):
     job_runs: JobRunRepository
     media: MediaRepository
     poi: PoiRepository
+    routes: RouteCacheRepository
 
     def __enter__(self) -> 'UnitOfWork': ...
 

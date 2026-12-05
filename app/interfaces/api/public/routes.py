@@ -5,10 +5,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.application.housing.inventory_search import SearchService
 from app.application.housing.nearby import NearbyService
+from app.application.housing.routes import RouteService, RouteUnavailable
 from app.domain.entities import UnitFilter
 from app.domain.enums import CATEGORY_TYPES, DIRECTIONS, Category, UnitStatus
 from app.infrastructure.config import get_settings
 from app.infrastructure.db.repositories import SqlUnitOfWork
+from app.infrastructure.geo.routing import default_router
 from app.interfaces.api.public import schemas
 
 PATH_PREFIXES = ('/api/v1/search', '/api/v1/units', '/api/v1/projects', '/api/v1/map')
@@ -127,6 +129,37 @@ def project_nearby(
     r = nearby.for_project(project_id, radius_m, per_category)
     if r is None:
         raise HTTPException(404, detail={'code': 'not_found', 'message': 'Không tìm thấy dự án'})
+    return r
+
+
+@lru_cache
+def get_routes() -> RouteService:
+    s = get_settings()
+    return RouteService(SqlUnitOfWork, default_router(s.goong_api_key), s.route_cache_days)
+
+
+@router.get(
+    '/projects/{project_id}/route',
+    response_model=schemas.RouteResponse,
+    responses={404: {'model': schemas.ErrorResponse}, 503: {'model': schemas.ErrorResponse}},
+)
+def project_route(
+    routes: Annotated[RouteService, Depends(get_routes)],
+    project_id: int,
+    poi_id: int | None = None,
+    to: Literal['center'] | None = None,
+    mode: Literal['drive', 'walk'] = 'drive',
+):
+    if poi_id is None and to is None:
+        raise HTTPException(422, detail={'code': 'missing_target', 'message': 'Cần poi_id hoặc to=center'})
+    try:
+        r = routes.project_to_center(project_id, mode) if to else routes.project_to_poi(project_id, poi_id, mode)
+    except RouteUnavailable as e:
+        raise HTTPException(503, detail={'code': 'route_unavailable', 'message': str(e)}) from e
+    if r is None:
+        raise HTTPException(
+            404, detail={'code': 'not_found', 'message': 'Không có dự án/tiện ích này hoặc dự án chưa có tọa độ'}
+        )
     return r
 
 

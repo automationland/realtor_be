@@ -17,7 +17,7 @@ from app.infrastructure.db.models import (
     UnitRow,
 )
 from app.infrastructure.db.media import SqlMediaRepository
-from app.infrastructure.db.poi import SqlPoiRepository
+from app.infrastructure.db.poi import SqlPoiRepository, SqlRouteCacheRepository
 from app.infrastructure.db.session import new_session
 from app.infrastructure.db.web_listings import SqlJobRunRepository, SqlWebListingRepository
 
@@ -122,6 +122,7 @@ class SqlUnitOfWork:
         self.job_runs = SqlJobRunRepository(self.session)
         self.media = SqlMediaRepository(self.session)
         self.poi = SqlPoiRepository(self.session)
+        self.routes = SqlRouteCacheRepository(self.session)
         return self
 
     def __exit__(self, *exc) -> None:

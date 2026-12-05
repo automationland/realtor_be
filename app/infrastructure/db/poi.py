@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 
 from geoalchemy2 import Geography
@@ -6,7 +7,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.domain.housing.poi import Poi
-from app.infrastructure.db.models import PoiRow, PoiScanRow, ProjectRow
+from app.domain.housing.routing import Route
+from app.infrastructure.db.models import PoiRow, PoiScanRow, ProjectRow, RouteCacheRow
 
 _GEOG = Geography(srid=4326)
 
@@ -94,6 +96,16 @@ class SqlPoiRepository:
             'scan': {'scanned_at': scanned_at, 'radius_m': radius, 'status': status} if scanned_at else None,
         }
 
+    def get(self, poi_id: int) -> dict | None:
+        row = self.s.execute(
+            select(
+                PoiRow.id, PoiRow.category, PoiRow.name, func.ST_Y(PoiRow.location), func.ST_X(PoiRow.location)
+            ).where(PoiRow.id == poi_id)
+        ).first()
+        if row is None:
+            return None
+        return {'id': row[0], 'category': row[1], 'name': row[2], 'lat': float(row[3]), 'lng': float(row[4])}
+
     def nearby(self, lat: float, lng: float, radius_m: int, per_category: int) -> list[dict]:
         here = cast(func.ST_SetSRID(func.ST_MakePoint(lng, lat), 4326), _GEOG)
         dist = func.ST_Distance(cast(PoiRow.location, _GEOG), here)
@@ -126,3 +138,58 @@ class SqlPoiRepository:
             }
             for r in rows
         ]
+
+
+def point_key(p: tuple[float, float]) -> str:
+    return f'{p[0]:.5f},{p[1]:.5f}'
+
+
+class SqlRouteCacheRepository:
+    def __init__(self, s: Session):
+        self.s = s
+
+    def get(self, mode: str, a: tuple[float, float], b: tuple[float, float], max_age_days: int) -> Route | None:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+        row = self.s.execute(
+            select(
+                RouteCacheRow.distance_m,
+                RouteCacheRow.duration_s,
+                RouteCacheRow.provider,
+                func.ST_AsGeoJSON(RouteCacheRow.path),
+            ).where(
+                RouteCacheRow.mode == mode,
+                RouteCacheRow.from_key == point_key(a),
+                RouteCacheRow.to_key == point_key(b),
+                RouteCacheRow.fetched_at >= cutoff,
+            )
+        ).first()
+        if row is None:
+            return None
+        coords = json.loads(row[3])['coordinates']
+        return Route(mode, row[0], row[1], row[2], [(lat, lng) for lng, lat in coords])
+
+    def put(self, a: tuple[float, float], b: tuple[float, float], r: Route) -> None:
+        wkt = 'LINESTRING(' + ','.join(f'{lng} {lat}' for lat, lng in r.path) + ')'
+        stmt = insert(RouteCacheRow).values(
+            mode=r.mode,
+            from_key=point_key(a),
+            to_key=point_key(b),
+            distance_m=r.distance_m,
+            duration_s=r.duration_s,
+            provider=r.provider,
+            path=func.ST_GeomFromText(wkt, 4326),
+            fetched_at=func.now(),
+        )
+        ex = stmt.excluded
+        self.s.execute(
+            stmt.on_conflict_do_update(
+                constraint='uq_route_cache_key',
+                set_={
+                    'distance_m': ex.distance_m,
+                    'duration_s': ex.duration_s,
+                    'provider': ex.provider,
+                    'path': ex.path,
+                    'fetched_at': ex.fetched_at,
+                },
+            )
+        )
