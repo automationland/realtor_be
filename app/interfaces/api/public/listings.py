@@ -7,18 +7,21 @@ from app.application.housing.web_search import (
     SearchNotConfigured,
     SearchUnavailable,
 )
-from app.infrastructure.geo.nominatim import nominatim_geocoder
-from app.infrastructure.search.gemini_grounding import gemini_grounded_search
+from app.infrastructure.geo.goong import default_geocoder
+from app.infrastructure.config import get_settings
+from app.infrastructure.search.fallback import build_search
 from app.infrastructure.search.listing_page import listing_page_enricher
 from app.interfaces.api.schemas.listings import ListingSearchResponse
 
 router = APIRouter(prefix="/api/v1/listings", tags=["listings"])
-housing_web_search = HousingWebSearch(gemini_grounded_search, nominatim_geocoder, listing_page_enricher)
+web_provider = build_search(get_settings().web_search_providers)
+geocoder, _ = default_geocoder()
+housing_web_search = HousingWebSearch(web_provider, geocoder, listing_page_enricher)
 
 @router.get(
     '/search',
     response_model=ListingSearchResponse,
-    summary='Search web listings with Gemini Google Search grounding',
+    summary='Search web listings (Gemini grounding or Tavily)',
 )
 async def search_listings(
     q: str = Query(min_length=3, max_length=500),
@@ -27,6 +30,7 @@ async def search_listings(
     """Search Google first; internal company inventory intentionally stays pending."""
     try:
         result = await housing_web_search.search(q, limit=limit)
+        result['source'] = web_provider.last_used or result.get('source')
         return ListingSearchResponse(**result)
     except SearchNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

@@ -35,3 +35,12 @@ class GoongGeocoder:
 def goong_geocoder() -> GoongGeocoder | None:
     key = get_settings().goong_api_key
     return GoongGeocoder(key) if key else None
+
+
+def default_geocoder():
+    g = goong_geocoder()
+    if g is not None:
+        return g, 'goong'
+    from app.infrastructure.geo.photon import photon_geocoder
+
+    return photon_geocoder, 'photon'

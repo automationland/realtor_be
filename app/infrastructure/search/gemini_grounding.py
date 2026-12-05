@@ -10,6 +10,7 @@ from app.infrastructure.config import get_settings
 
 
 class GeminiGroundedSearch:
+    name = 'gemini'
     endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
 
     async def search(self, query: str, *, limit: int) -> list[dict[str, str | int]]:

@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     auth_disabled: bool = False
     property_qdrant_collection: str = 'real_estate_ai'
     tavily_api_key: str = ''
+    web_search_providers: str = 'gemini,tavily'
     goong_api_key: str = ''
     cors_origins: str = ''
     web_search_ttl_days: int = 7

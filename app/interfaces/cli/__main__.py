@@ -21,7 +21,7 @@ def main(argv=None) -> None:
     sub.add_parser('stats')
     geo = sub.add_parser('geocode-projects')
     geo.add_argument('--limit', type=int)
-    geo.add_argument('--provider', choices=['goong', 'nominatim'], default='goong')
+    geo.add_argument('--provider', choices=['auto', 'goong', 'photon', 'nominatim'], default='auto')
     faq = sub.add_parser('faq-import')
     faq.add_argument('--source-dir', required=True)
     faq.add_argument('--apply', action='store_true', help='Persist rows and Qdrant vectors; default is a dry run.')
@@ -48,15 +48,22 @@ def main(argv=None) -> None:
     elif a.cmd == 'geocode-projects':
         from app.application.property.geocode_projects import run
 
-        if a.provider == 'goong':
+        provider = a.provider
+        if provider == 'auto':
+            from app.infrastructure.geo.goong import default_geocoder
+
+            geocoder, provider = default_geocoder()
+        elif provider == 'goong':
             from app.infrastructure.geo.goong import goong_geocoder
 
             geocoder = goong_geocoder()
             if geocoder is None:
                 raise SystemExit('GOONG_API_KEY is empty in deploy/.env')
+        elif provider == 'photon':
+            from app.infrastructure.geo.photon import photon_geocoder as geocoder
         else:
             from app.infrastructure.geo.nominatim import nominatim_geocoder as geocoder
-        _print(run(SqlUnitOfWork, geocoder, a.provider, a.limit))
+        _print(run(SqlUnitOfWork, geocoder, provider, a.limit))
     elif a.cmd == 'faq-import':
         from app.infrastructure.knowledge.faq_ingestion import import_faq_documents
 

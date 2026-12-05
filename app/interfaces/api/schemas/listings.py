@@ -35,7 +35,7 @@ class WebListing(BaseModel):
 
 class ListingSearchResponse(BaseModel):
     query: str
-    source: Literal['gemini_google_search_grounding']
+    source: str
     fallback_status: Literal['pending'] = 'pending'
     fallback_message: str
     total_found: int
