@@ -7,6 +7,7 @@ from urllib.parse import quote
 from app.domain.entities import ParsedQuery, UnitFilter, WebHit
 from app.domain.enums import UnitStatus
 from app.domain.housing.query_parser import bedroom_types, parse_query
+from app.domain.housing.regions import region_of
 from app.domain.repositories import UnitOfWork, WebSearchProvider
 from app.domain.services.normalize import norm_text, strip_accents
 
@@ -82,8 +83,6 @@ class SearchService:
         if not pq.location_text:
             return []
         loc = _fold(pq.location_text)
-        if loc in ('sai gon', 'tp.hcm', 'ha noi'):
-            return []
         return sorted({pid for pid, name in self.project_names() if loc in _fold(name)})
 
     def search(
@@ -99,12 +98,22 @@ class SearchService:
         pq = parse_query(q, self.project_names())
         notes: list[str] = []
         if pq.location_text and not pq.project_ids:
-            ids = self._by_location(pq)
+            by_name = set(self._by_location(pq))
+            region = region_of(pq.location_text)
+            by_point: set[int] = set()
+            if region:
+                with self.uow_factory() as uow:
+                    by_point = set(uow.listings.projects_in_bbox(region[1]))
+            ids = sorted(by_name | by_point)
             if ids:
                 pq.project_ids = ids
-                notes.append(f'Lọc khu vực "{pq.location_text}" theo tên dự án (chưa có địa chỉ dự án trong dữ liệu).')
+                area = region[0] if region else pq.location_text
+                notes.append(
+                    f'Lọc khu vực "{area}" theo vị trí dự án (gần đúng, chưa xác minh); '
+                    'dự án chưa có tọa độ sẽ không hiện.'
+                )
             else:
-                notes.append(f'Chưa có địa chỉ dự án nên chưa lọc được khu vực "{pq.location_text}".')
+                notes.append(f'Chưa có vị trí dự án ở "{pq.location_text}" nên chưa lọc được khu vực.')
         f = filter_from_parsed(pq, limit, offset, include_sold)
         with self.uow_factory() as uow:
             units, total = uow.listings.find_units(f)

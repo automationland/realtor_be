@@ -213,6 +213,14 @@ class SqlListingRepository:
         }
         return [stats.get(i) or {**base[i], 'stats': empty} for i in ids if i in base], total
 
+    def projects_in_bbox(self, bbox: tuple[float, float, float, float]) -> list[int]:
+        q = select(ProjectRow.id).where(
+            ProjectRow.is_public.is_(True),
+            ProjectRow.location.is_not(None),
+            func.ST_Intersects(ProjectRow.location, func.ST_MakeEnvelope(*bbox, 4326)),
+        )
+        return [int(i) for i in self.s.scalars(q)]
+
     def projects_without_location(self) -> list[tuple[int, str]]:
         rows = self.s.execute(
             select(ProjectRow.id, ProjectRow.name).where(ProjectRow.location.is_(None)).order_by(ProjectRow.id)
