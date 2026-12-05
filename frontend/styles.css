@@ -308,3 +308,46 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .cards>.rc{scroll-snap-align:start}
 .rc.web .rimg{width:84px}
 .rb .p.nop{font-size:12px;font-weight:600;color:#9CA3AF}
+.leaflet-marker-icon:hover{z-index:9000!important}
+.mk{position:absolute;left:0;top:0;transform:translate(-50%,calc(-100% - 9px));display:flex;align-items:center;gap:7px;padding:3px 11px 3px 3px;border-radius:99px;background:rgba(11,18,32,.94);border:2px solid var(--mc);box-shadow:0 6px 16px rgba(0,0,0,.45);white-space:nowrap;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s}
+.mk::after{content:'';position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);border:7px solid transparent;border-top-color:var(--mc);border-bottom:0}
+.mk::before{content:'';position:absolute;left:50%;bottom:-13px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--mc);box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+.mk.co{--mc:#10B981}
+.mk.web{--mc:#F59E0B;padding:2px 9px 2px 2px;gap:5px}
+.mk-ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--mc);flex:none;font-size:13px}
+.mk.web .mk-ic{width:20px;height:20px;font-size:11px;background:#F59E0B33}
+.mk-ic svg{width:16px;height:16px;fill:none;stroke:#04130d;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mk-tx{display:flex;flex-direction:column;line-height:1.15}
+.mk-tx b{font-size:11.5px;font-weight:700;color:#fff;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.mk-tx i{font-style:normal;font-size:10.5px;font-weight:600;color:#6EE7B7}
+.mk.web .mk-tx i{color:#FCD34D;font-size:11px}
+.mk-badge{position:absolute;top:-10px;right:-10px;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:#F59E0B;color:#1c1203;border:2px solid #0B1220}
+.mk:hover{transform:translate(-50%,calc(-100% - 9px)) scale(1.06);box-shadow:0 10px 24px rgba(0,0,0,.55)}
+.mk.sel{background:#fff;transform:translate(-50%,calc(-100% - 9px)) scale(1.12);box-shadow:0 0 0 6px color-mix(in srgb,var(--mc) 30%,transparent),0 12px 28px rgba(0,0,0,.5)}
+.mk.sel .mk-tx b{color:#0B1220}.mk.sel .mk-tx i{color:#047857}.mk.web.sel .mk-tx i{color:#B45309}
+.near{margin-top:10px}
+.near .co-web-h small{font-weight:500;text-transform:none;letter-spacing:0;color:#9CA3AF}
+.near-load,.near-note{font-size:11px;color:#9CA3AF;margin-top:4px}
+.near-list{display:flex;flex-direction:column;gap:4px;margin-top:5px}
+.near-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 8px;border:1px solid #1F2A3D;border-left:3px solid var(--c);border-radius:8px;background:transparent;color:#D1D5DB;cursor:pointer;transition:background .15s,border-color .15s}
+.near-row:hover,.near-row.on{background:#111c30;border-color:var(--c)}
+.near-row .ni{font-size:15px;width:20px;text-align:center}
+.near-row .nn{flex:1;min-width:0;display:flex;flex-direction:column}
+.near-row .nn b{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.near-row .nn small{font-size:10px;color:#9CA3AF}
+.near-row .nd{font-size:12px;font-weight:800;color:var(--c);flex:none}
+.near-acts{display:flex;gap:6px;margin-top:6px}
+.near-acts button{font-size:11px;padding:4px 10px;border-radius:99px;border:1px solid #334155;color:#D1D5DB}
+.near-acts .near-all{border-color:#3B82F6;color:#BFDBFE}
+.near-acts button:hover{background:#1F2937}
+.near-pt{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;white-space:nowrap}
+.near-pt span{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#0B1220;border:2px solid var(--c);font-size:12px;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.near-pt b{font-size:10.5px;font-weight:700;color:#fff;background:rgba(11,18,32,.9);border:1px solid var(--c);border-radius:6px;padding:1px 6px}
+.near-line{animation:dash 1.2s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+@media(prefers-reduced-motion:reduce){.near-line{animation:none}}
+.workspace>.stage,.stage{overflow:clip}
+@media (min-width:821px){.hov.has-details{width:380px;max-height:calc(100% - 210px)}}
+.near-pt.compact b{opacity:0;transform:translateX(-4px);pointer-events:none;transition:opacity .15s,transform .15s}
+.near-pt.compact:hover b{opacity:1;transform:none}
+.near-pt span{transition:transform .15s}.near-pt:hover span{transform:scale(1.15)}

@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     web_refresh_per_project: int = 8
     web_refresh_max_projects: int = 0
     jobs_timezone: str = 'Asia/Ho_Chi_Minh'
+    nearby_radius_m: int = 3000
+    nearby_rescan_days: int = 30
+    nearby_scan_max_projects: int = 0
+    nearby_scan_pause_s: float = 5.0
 
 
 @lru_cache

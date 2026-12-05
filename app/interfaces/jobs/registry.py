@@ -1,9 +1,9 @@
 import os
 
-from app.interfaces.jobs import web_listings_refresh, web_listings_stale
+from app.interfaces.jobs import project_nearby, web_listings_refresh, web_listings_stale
 from app.interfaces.jobs.base import Job, Schedule
 
-JOBS: dict[str, Job] = {j.name: j for j in (web_listings_refresh.JOB, web_listings_stale.JOB)}
+JOBS: dict[str, Job] = {j.name: j for j in (web_listings_refresh.JOB, web_listings_stale.JOB, project_nearby.JOB)}
 
 
 def schedule_of(job: Job) -> Schedule | None:

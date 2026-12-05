@@ -193,3 +193,33 @@ class JobRun(BaseModel):
     error: str | None = None
     started_at: datetime
     finished_at: datetime | None = None
+
+
+class NearbyPoi(BaseModel):
+    id: int
+    category: str
+    name: str
+    address: str | None = None
+    lat: float
+    lng: float
+    distance_m: int
+
+
+class NearbyCategory(BaseModel):
+    category: str
+    label: str
+    items: list[NearbyPoi]
+
+
+class NearbyProject(BaseModel):
+    id: int
+    name: str
+    location: WebLocation | None = None
+    scan: dict[str, Any] | None = None
+
+
+class NearbyResponse(BaseModel):
+    project: NearbyProject
+    radius_m: int
+    categories: list[NearbyCategory]
+    note: str

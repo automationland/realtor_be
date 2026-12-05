@@ -410,3 +410,25 @@ class JobRunRow(Base):
     error: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = _created_at()
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PoiRow(Base):
+    __tablename__ = 'poi'
+    __table_args__ = (Index('ix_poi_geo', 'location', postgresql_using='gist'),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    source_ref: Mapped[str] = mapped_column(Text, unique=True)
+    category: Mapped[str] = mapped_column(Text, index=True)
+    name: Mapped[str] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
+    location = mapped_column(Geometry('POINT', srid=4326, spatial_index=False), nullable=False)
+    source: Mapped[str] = mapped_column(Text, server_default='osm')
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PoiScanRow(Base):
+    __tablename__ = 'poi_scan'
+    project_id: Mapped[int] = mapped_column(ForeignKey('project.id'), primary_key=True)
+    radius_m: Mapped[int] = mapped_column(Integer)
+    found: Mapped[int] = mapped_column(Integer, server_default='0')
+    status: Mapped[str] = mapped_column(Text)
+    scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

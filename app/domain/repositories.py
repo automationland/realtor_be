@@ -97,6 +97,18 @@ class MediaRepository(Protocol):
     def project_photos(self, project_ids: list[int]) -> dict[int, list[dict]]: ...
 
 
+class PoiRepository(Protocol):
+    def upsert_many(self, pois: list) -> int: ...
+
+    def mark_scan(self, project_id: int, radius_m: int, found: int, status: str) -> None: ...
+
+    def projects_to_scan(self, max_age_days: int, limit: int | None) -> list[tuple[int, str, float, float]]: ...
+
+    def project_point(self, project_id: int) -> dict | None: ...
+
+    def nearby(self, lat: float, lng: float, radius_m: int, per_category: int) -> list[dict]: ...
+
+
 class UnitOfWork(Protocol):
     projects: ProjectRepository
     units: UnitRepository
@@ -108,6 +120,7 @@ class UnitOfWork(Protocol):
     web_listings: WebListingRepository
     job_runs: JobRunRepository
     media: MediaRepository
+    poi: PoiRepository
 
     def __enter__(self) -> 'UnitOfWork': ...
 

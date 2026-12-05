@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.application.housing.inventory_search import SearchService
+from app.application.housing.nearby import NearbyService
 from app.domain.entities import UnitFilter
 from app.domain.enums import CATEGORY_TYPES, DIRECTIONS, Category, UnitStatus
 from app.infrastructure.config import get_settings
@@ -104,6 +105,29 @@ def project(svc: Service, project_id: int):
     if p is None:
         raise HTTPException(404, detail={'code': 'not_found', 'message': 'Không tìm thấy dự án'})
     return p
+
+
+@lru_cache
+def get_nearby() -> NearbyService:
+    s = get_settings()
+    return NearbyService(SqlUnitOfWork, s.nearby_radius_m)
+
+
+@router.get(
+    '/projects/{project_id}/nearby',
+    response_model=schemas.NearbyResponse,
+    responses={404: {'model': schemas.ErrorResponse}},
+)
+def project_nearby(
+    nearby: Annotated[NearbyService, Depends(get_nearby)],
+    project_id: int,
+    radius_m: Annotated[int, Query(ge=200, le=5000)] = 3000,
+    per_category: Annotated[int, Query(ge=1, le=10)] = 3,
+):
+    r = nearby.for_project(project_id, radius_m, per_category)
+    if r is None:
+        raise HTTPException(404, detail={'code': 'not_found', 'message': 'Không tìm thấy dự án'})
+    return r
 
 
 @router.get('/map/projects', response_model=schemas.FeatureCollection)
