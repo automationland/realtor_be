@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.entities import ImportReport, ProjectDraft, UnitDraft
 from app.domain.services.normalize import project_code
+from app.infrastructure.db.listings import SqlListingRepository, SqlSearchLogRepository, SqlWebCacheRepository
 from app.infrastructure.db.models import (
     DriveRootRow,
     ImportBatchRow,
@@ -111,6 +112,9 @@ class SqlUnitOfWork:
         self.units = SqlUnitRepository(self.session)
         self.batches = SqlImportBatchRepository(self.session)
         self.stats = SqlStatsRepository(self.session)
+        self.listings = SqlListingRepository(self.session)
+        self.web_cache = SqlWebCacheRepository(self.session)
+        self.search_logs = SqlSearchLogRepository(self.session)
         return self
 
     def __exit__(self, *exc) -> None:

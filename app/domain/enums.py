@@ -60,3 +60,45 @@ class Source(StrEnum):
     SALEPRO = 'SalePro'
     OWNER = 'Chủ nhà'
     OTHER = 'Khác'
+
+
+class Category(StrEnum):
+    APARTMENT = 'apartment'
+    LOW_RISE = 'low_rise'
+    SHOPHOUSE = 'shophouse'
+    OTHER = 'other'
+
+
+APARTMENT = frozenset(
+    {
+        UnitType.STUDIO,
+        UnitType.PN1,
+        UnitType.PN1_PLUS,
+        UnitType.PN2,
+        UnitType.PN2_PLUS,
+        UnitType.PN3,
+        UnitType.PN3_PLUS,
+        UnitType.PN4,
+        UnitType.DUPLEX,
+        UnitType.PENTHOUSE,
+        UnitType.SKY_VILLA,
+        UnitType.OFFICETEL,
+    }
+)
+
+CATEGORY_TYPES = {
+    Category.APARTMENT: APARTMENT,
+    Category.LOW_RISE: LOW_RISE,
+    Category.SHOPHOUSE: frozenset({UnitType.SHOPHOUSE}),
+    Category.OTHER: frozenset({UnitType.OTHER}),
+}
+
+
+def category_of(unit_type: str) -> Category:
+    for cat, types in CATEGORY_TYPES.items():
+        if unit_type in types:
+            return cat
+    return Category.OTHER
+
+
+ACTIVE_STATUSES = (UnitStatus.AVAILABLE.value, UnitStatus.LOCKED.value)

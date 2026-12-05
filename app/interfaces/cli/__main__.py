@@ -19,6 +19,9 @@ def main(argv=None) -> None:
     p = sub.add_parser('import-legacy')
     p.add_argument('path')
     sub.add_parser('stats')
+    geo = sub.add_parser('geocode-projects')
+    geo.add_argument('--limit', type=int)
+    geo.add_argument('--provider', choices=['goong', 'nominatim'], default='goong')
     faq = sub.add_parser('faq-import')
     faq.add_argument('--source-dir', required=True)
     faq.add_argument('--apply', action='store_true', help='Persist rows and Qdrant vectors; default is a dry run.')
@@ -42,6 +45,18 @@ def main(argv=None) -> None:
         from app.application.platform.stats import data_summary
 
         _print(data_summary(SqlUnitOfWork))
+    elif a.cmd == 'geocode-projects':
+        from app.application.property.geocode_projects import run
+
+        if a.provider == 'goong':
+            from app.infrastructure.geo.goong import goong_geocoder
+
+            geocoder = goong_geocoder()
+            if geocoder is None:
+                raise SystemExit('GOONG_API_KEY is empty in deploy/.env')
+        else:
+            from app.infrastructure.geo.nominatim import nominatim_geocoder as geocoder
+        _print(run(SqlUnitOfWork, geocoder, a.provider, a.limit))
     elif a.cmd == 'faq-import':
         from app.infrastructure.knowledge.faq_ingestion import import_faq_documents
 

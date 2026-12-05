@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     refresh_token_expire_minutes: int = 60 * 24 * 7
     auth_disabled: bool = False
     property_qdrant_collection: str = 'real_estate_ai'
+    tavily_api_key: str = ''
+    goong_api_key: str = ''
+    cors_origins: str = ''
+    web_search_ttl_days: int = 7
+    web_search_max_results: int = 5
 
 
 @lru_cache

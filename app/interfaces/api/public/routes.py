@@ -1,0 +1,122 @@
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.application.housing.inventory_search import SearchService
+from app.domain.entities import UnitFilter
+from app.domain.enums import CATEGORY_TYPES, DIRECTIONS, Category, UnitStatus
+from app.infrastructure.config import get_settings
+from app.infrastructure.db.repositories import SqlUnitOfWork
+from app.interfaces.api.public import schemas
+
+PATH_PREFIXES = ('/api/v1/search', '/api/v1/units', '/api/v1/projects', '/api/v1/map')
+router = APIRouter(prefix='/api/v1', tags=['inventory'])
+
+
+@lru_cache
+def get_service() -> SearchService:
+    s = get_settings()
+    web = None
+    if s.tavily_api_key:
+        from app.infrastructure.websearch.tavily import TavilySearch
+
+        web = TavilySearch(s.tavily_api_key)
+    return SearchService(SqlUnitOfWork, web, s.web_search_ttl_days, s.web_search_max_results)
+
+
+Service = Annotated[SearchService, Depends(get_service)]
+Limit = Annotated[int, Query(ge=1, le=100)]
+Offset = Annotated[int, Query(ge=0)]
+
+
+@router.get('/search', response_model=schemas.SearchResponse)
+def search(
+    svc: Service,
+    q: Annotated[str, Query(min_length=1, max_length=300)],
+    limit: Limit = 20,
+    offset: Offset = 0,
+    web: bool = True,
+    include_sold: bool = False,
+    channel: str | None = None,
+):
+    return svc.search(q, limit, offset, include_sold, web, channel)
+
+
+@router.get('/units', response_model=schemas.UnitPage)
+def units(
+    svc: Service,
+    project_id: Annotated[list[int] | None, Query()] = None,
+    category: Category | None = None,
+    unit_type: Annotated[list[str] | None, Query()] = None,
+    bedrooms: Annotated[int | None, Query(ge=0, le=10)] = None,
+    price_min: Annotated[int | None, Query(ge=0)] = None,
+    price_max: Annotated[int | None, Query(ge=0)] = None,
+    area_min: Annotated[float | None, Query(ge=0)] = None,
+    area_max: Annotated[float | None, Query(ge=0)] = None,
+    direction: Annotated[list[str] | None, Query()] = None,
+    status: Annotated[list[UnitStatus] | None, Query()] = None,
+    sort: Literal['price', '-price', 'area', '-area', 'price_per_m2'] = 'price',
+    limit: Limit = 20,
+    offset: Offset = 0,
+):
+    bad = [d for d in direction or [] if d not in DIRECTIONS]
+    if bad:
+        raise HTTPException(
+            422, detail={'code': 'invalid_param', 'message': f'Hướng không hợp lệ: {bad}', 'field': 'direction'}
+        )
+    types = list(unit_type or [])
+    if category and not types:
+        types = sorted(t.value for t in CATEGORY_TYPES[category])
+    f = UnitFilter(
+        project_ids=project_id or [],
+        unit_types=types,
+        bedrooms=bedrooms,
+        price_min=price_min,
+        price_max=price_max,
+        area_min=area_min,
+        area_max=area_max,
+        directions=direction or [],
+        statuses=[s.value for s in status or []],
+        sort=sort,
+        limit=limit,
+        offset=offset,
+    )
+    return svc.units(f)
+
+
+@router.get('/units/{unit_id}', response_model=schemas.Unit, responses={404: {'model': schemas.ErrorResponse}})
+def unit(svc: Service, unit_id: int):
+    u = svc.unit(unit_id)
+    if u is None:
+        raise HTTPException(404, detail={'code': 'not_found', 'message': 'Không tìm thấy căn'})
+    return u
+
+
+@router.get('/projects', response_model=schemas.ProjectPage)
+def projects(svc: Service, q: str | None = None, limit: Limit = 20, offset: Offset = 0):
+    return svc.projects(q, limit, offset)
+
+
+@router.get('/projects/{project_id}', response_model=schemas.Project, responses={404: {'model': schemas.ErrorResponse}})
+def project(svc: Service, project_id: int):
+    p = svc.project(project_id)
+    if p is None:
+        raise HTTPException(404, detail={'code': 'not_found', 'message': 'Không tìm thấy dự án'})
+    return p
+
+
+@router.get('/map/projects', response_model=schemas.FeatureCollection)
+def map_projects(svc: Service, bbox: str | None = None):
+    box = None
+    if bbox:
+        try:
+            parts = tuple(float(x) for x in bbox.split(','))
+        except ValueError:
+            parts = ()
+        if len(parts) != 4:
+            raise HTTPException(
+                422, detail={'code': 'invalid_param', 'message': 'bbox = lng1,lat1,lng2,lat2', 'field': 'bbox'}
+            )
+        box = parts
+    return svc.map_projects(box)

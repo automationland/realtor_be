@@ -50,3 +50,46 @@ class ImportReport:
     price_flags: dict[str, int] = field(default_factory=dict)
     unit_types_other: list[tuple[str, int]] = field(default_factory=list)
     similar_project_names: list[tuple[str, str, float]] = field(default_factory=list)
+
+
+@dataclass
+class UnitFilter:
+    project_ids: list[int] = field(default_factory=list)
+    unit_types: list[str] = field(default_factory=list)
+    bedrooms: int | None = None
+    price_min: int | None = None
+    price_max: int | None = None
+    area_min: float | None = None
+    area_max: float | None = None
+    directions: list[str] = field(default_factory=list)
+    statuses: list[str] = field(default_factory=list)
+    sort: str = 'price'
+    limit: int = 20
+    offset: int = 0
+
+
+@dataclass
+class ParsedQuery:
+    project_ids: list[int] = field(default_factory=list)
+    project_names: list[str] = field(default_factory=list)
+    category: str | None = None
+    unit_types: list[str] = field(default_factory=list)
+    bedrooms: int | None = None
+    price_min: int | None = None
+    price_max: int | None = None
+    area_min: float | None = None
+    area_max: float | None = None
+    directions: list[str] = field(default_factory=list)
+    location_text: str | None = None
+    rest: str = ''
+
+
+@dataclass(frozen=True)
+class WebHit:
+    title: str
+    url: str
+    snippet: str
+    domain: str
+    project_id: int | None = None
+    fetched_at: datetime | None = None
+    verified: bool = False

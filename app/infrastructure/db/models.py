@@ -50,6 +50,9 @@ class ProjectRow(Base):
     old_address: Mapped[str | None] = mapped_column(Text)
     location = mapped_column(Geometry('POINT', srid=4326), nullable=True)
     location_checked: Mapped[bool] = mapped_column(Boolean, server_default='false')
+    location_source: Mapped[str | None] = mapped_column(Text)
+    website: Mapped[str | None] = mapped_column(Text)
+    map_url: Mapped[str | None] = mapped_column(Text)
     is_public: Mapped[bool] = mapped_column(Boolean, server_default='true')
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -327,3 +330,38 @@ class AuditLogRow(Base):
     before: Mapped[dict | None] = mapped_column(JSONB)
     after: Mapped[dict | None] = mapped_column(JSONB)
     at: Mapped[datetime] = _created_at()
+
+
+class WebSourceRow(Base):
+    __tablename__ = 'web_source'
+    __table_args__ = (UniqueConstraint('query_norm', 'url'), Index('ix_web_source_query', 'query_norm', 'fetched_at'))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    query_norm: Mapped[str] = mapped_column(Text)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey('project.id'), index=True)
+    provider: Mapped[str] = mapped_column(Text)
+    rank: Mapped[int] = mapped_column(SmallInteger, server_default='0')
+    url: Mapped[str] = mapped_column(Text)
+    domain: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
+    snippet: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text, server_default='other')
+    facts: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    status: Mapped[str] = mapped_column(Text, server_default='suggested', index=True)
+    fetched_at: Mapped[datetime] = _created_at()
+    reviewed_by: Mapped[str | None] = mapped_column(Text)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SearchLogRow(Base):
+    __tablename__ = 'search_log'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    query: Mapped[str] = mapped_column(Text)
+    parsed: Mapped[dict] = mapped_column(JSONB)
+    parser: Mapped[str] = mapped_column(Text, server_default='rule')
+    channel: Mapped[str | None] = mapped_column(Text)
+    unit_hits: Mapped[int] = mapped_column(Integer)
+    project_hits: Mapped[int] = mapped_column(Integer)
+    web_hits: Mapped[int] = mapped_column(Integer, server_default='0')
+    web_status: Mapped[str | None] = mapped_column(Text)
+    took_ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _created_at()

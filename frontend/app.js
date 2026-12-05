@@ -43,10 +43,11 @@ function live(t){if(t){$('dlive').style.display='';$('dliveT').textContent=t}els
 
 /* ---------- ghim căn ---------- */
 function drawPins(){layers.clearLayers();
-  LIST.filter(l=>l.ll).forEach(l=>{const m=L.marker(l.ll,{icon:ic('<span class="pin" id="pin'+l.id+'">'+l.id+' · '+escapeHtml(l.price)+'</span>')}).addTo(layers);
+  LIST.filter(l=>l.ll).forEach(l=>{const label=l.kind==='company'?escapeHtml(l.t)+' · '+escapeHtml(l.price):l.id+' · '+escapeHtml(l.price);const m=L.marker(l.ll,{icon:ic('<span class="pin'+(l.kind==='company'?' co':'')+'" id="pin'+l.id+'">'+label+'</span>')}).addTo(layers);
     m.on('click',()=>{stopTour();focus(l.id)})});}
 function selPin(id){LIST.forEach(l=>{const e=$('pin'+l.id);if(e)e.classList.toggle('sel',l.id===id)})}
 function card(l){
+  if(l.kind==='company')return companyCard(l);
   const source=escapeHtml(l.d||l.w||'Google Search'),title=escapeHtml(l.t),snippet=escapeHtml(l.why||''),price=escapeHtml(l.price||'Giá chưa có trong trích đoạn');
   const url=safeListingUrl(l.url),images=(l.images||[]).map(safeImageUrl).filter(Boolean).slice(0,8);
   const photo=images.length?'<img class="detail-photo" src="'+escapeHtml(images[0])+'" alt="Ảnh tin '+title+'" loading="lazy" referrerpolicy="no-referrer"><div class="photo-missing photo-fallback"><span>⌂</span><small>Ảnh từ trang tin hiện không tải được</small></div>':'<div class="photo-missing"><span>⌂</span><small>Trang tin chưa cung cấp ảnh xem trước</small></div>';
@@ -59,6 +60,16 @@ function card(l){
   '<div class="pb"><div class="meta">'+source+'<i class="u">TIN NGOÀI · CHƯA XÁC MINH</i></div><h3>'+title+'</h3>'+place+
   '<div class="specs">'+features.map(item=>'<span>'+item+'</span>').join('')+'<span>'+location+'</span></div><div class="why">'+snippet+'</div>'+
   '<div class="acts">'+(url?'<a class="btn pri" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Mở tin gốc ↗</a>':'')+'<button class="btn sec" onclick="toast(\'Giá và thông tin lấy từ tin ngoài, chưa được sale xác minh\')">Chưa xác minh</button></div></div>'}
+function money(v){if(!Number.isFinite(v))return '—';return v>=1e9?(v/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ':(v/1e6).toLocaleString('vi-VN',{maximumFractionDigits:0})+' tr'}
+function companyCard(l){
+  const st=l.stats,types=Object.entries(st.by_type||{}).slice(0,5).map(([k,v])=>'<span>'+escapeHtml(k)+': '+v+'</span>').join('');
+  const rows=(l.units||[]).slice(0,6).map(u=>'<tr><td>'+escapeHtml(u.code)+'</td><td>'+escapeHtml(u.unit_type)+'</td><td>'+escapeHtml(String(u.area_net??u.area_gross??u.land_area??'—'))+' m²</td><td>'+escapeHtml(u.directions.join(', '))+'</td><td>'+money(u.list_price)+'</td></tr>').join('');
+  const table=rows?'<table class="co-units"><tr><th>Mã căn</th><th>Loại</th><th>DT</th><th>Hướng</th><th>Giá</th></tr>'+rows+'</table>':'';
+  const maps=safeListingUrl(l.url),site=safeListingUrl(l.website||'');
+  return '<div class="ph"><div class="photo-missing"><span>⌂</span><small>Kho căn công ty</small></div><span class="pr">'+escapeHtml(l.price)+'</span><button class="cl" onclick="hideHov()" aria-label="Đóng chi tiết">✕</button></div>'+
+  '<div class="pb"><div class="meta">KHO CÔNG TY<i class="u">'+escapeHtml(l.s[1])+'</i></div><h3>'+escapeHtml(l.t)+'</h3>'+
+  '<div class="specs"><span>'+st.units+' căn khớp</span><span>Trung vị '+money(st.price_median)+'</span><span>'+escapeHtml(String(st.area_min??'—'))+'–'+escapeHtml(String(st.area_max??'—'))+' m²</span>'+types+'</div>'+table+
+  '<div class="acts">'+(maps?'<a class="btn pri" href="'+escapeHtml(maps)+'" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>':'')+(site?'<a class="btn sec" href="'+escapeHtml(site)+'" target="_blank" rel="noopener noreferrer">Website ↗</a>':'')+'</div></div>'}
 function safeListingUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
 function safeImageUrl(value){try{const u=new URL(value);return u.protocol==='https:'?u.href:''}catch{return ''}}
 function placeHov(ll){const p=map.latLngToContainerPoint(ll),st=$('stage'),h=$('hov');
@@ -75,9 +86,10 @@ function focus(id,zoom=14.8){const l=LIST.find(x=>x.id===id);if(!l)return;state.
 /* ---------- dải kết quả ---------- */
 let tab='web';
 function rail(){
-  $('rtabs').innerHTML='<button class="on" type="button">Google Search · '+LIST.length+'</button><button type="button" disabled title="Fallback nội bộ đang pending">Dữ liệu công ty · pending</button>';
+  const nCo=LIST.filter(l=>l.kind==='company').length,nWeb=LIST.length-nCo;
+  $('rtabs').innerHTML='<button class="on" type="button">Kho công ty · '+nCo+'</button><button type="button">Google Search · '+nWeb+'</button>';
   const svg='<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>';
-  $('cards').innerHTML=LIST.map(l=>{const photo=safeImageUrl(l.images?.[0]);return '<article class="rc ext'+(state.focus==l.id?' sel':'')+'" data-id="'+l.id+'"><div class="rimg">'+(photo?'<img src="'+escapeHtml(photo)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':svg)+'<span class="fav">G</span></div><div class="rb"><span class="p">'+escapeHtml(l.price)+'</span><b>'+escapeHtml(l.t)+'</b><small>'+escapeHtml(l.d)+' · '+escapeHtml(l.s[1])+'</small></div></article>'}).join('');
+  $('cards').innerHTML=LIST.map(l=>{const photo=safeImageUrl(l.images?.[0]);return '<article class="rc ext'+(state.focus==l.id?' sel':'')+'" data-id="'+l.id+'"><div class="rimg">'+(photo?'<img src="'+escapeHtml(photo)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':svg)+'<span class="fav'+(l.kind==='company'?' co':'')+'">'+(l.kind==='company'?'C':'G')+'</span></div><div class="rb"><span class="p">'+escapeHtml(l.price)+'</span><b>'+escapeHtml(l.t)+'</b><small>'+escapeHtml(l.d)+' · '+escapeHtml(l.s[1])+'</small></div></article>'}).join('');
   $('cards').querySelectorAll('.rimg img').forEach(img=>img.addEventListener('error',()=>{const fallback=document.createElement('span');fallback.className='rimg-empty';fallback.textContent='⌂';img.replaceWith(fallback)}));
   $('cards').querySelectorAll('.rc').forEach(c=>c.onclick=()=>{stopTour();focus(Number(c.dataset.id))})
 }
@@ -97,16 +109,34 @@ $('tourNext').onclick=()=>{state.skip=true;state.paused=false;$('tourPause').tex
 /* ---------- các kịch bản ---------- */
 function clearOverlay(){map.addLayer(layers);['mode','legend','sheetTitle'].forEach(i=>$(i).classList.remove('on'));$('sheet').classList.remove('on');$('pinfo').classList.remove('on')}
 async function sSearch(r){
-  clearOverlay();stopTour();state.searched=true;state.focus=null;LIST=[];drawPins();$('rail').classList.remove('on');$('cards').replaceChildren();$('rtabs').replaceChildren();live('đang tìm trên Google');
+  clearOverlay();stopTour();state.searched=true;state.focus=null;LIST=[];drawPins();$('rail').classList.remove('on');$('cards').replaceChildren();$('rtabs').replaceChildren();live('đang tìm trong kho công ty và trên Google');
   try{
-    const response=await fetch('/api/v1/listings/search?q='+encodeURIComponent(lastQuestion)+'&limit=3',{headers:{Accept:'application/json'}});
-    const data=await response.json();if(!response.ok)throw new Error(data.detail||`HTTP ${response.status}`);if(!alive(r))return;
-    LIST=(data.results||[]).map((item,index)=>({id:index+1,ll:item.coordinates?[item.coordinates.lat,item.coordinates.lon]:null,coordinates:item.coordinates||null,price:item.price_text||'Giá chưa có trong trích đoạn',priceVnd:item.price_vnd,title:item.title,t:item.title,w:item.source_domain,d:item.source_domain,url:item.url,why:item.snippet||'Không có mô tả trong kết quả tìm kiếm.',address:item.address,areaSqm:item.area_sqm,bedrooms:item.bedrooms,bathrooms:item.bathrooms,propertyType:item.property_type,images:item.images||[],s:[item.source_domain,item.coordinates?(item.coordinates.precision==='address'?'Đã định vị địa chỉ':'Vị trí gần đúng'):'Chưa định vị được tin này'],m:1,searchRank:item.search_rank}));
-    drawPins();rail();if(LIST.length){$('rail').classList.add('on');const located=LIST.filter(item=>item.ll);if(located.length){const bounds=L.latLngBounds(located.map(item=>item.ll));map.flyToBounds(bounds,{padding:[80,80],maxZoom:15,duration:1.2})}
-      const message=LIST.length===0?'Google Search không trả kết quả phù hợp. Dữ liệu công ty vẫn pending.':`Google Search trả ${LIST.length} tin; ${located.length} tin có thể ghim lên bản đồ thật. Tin chưa định vị sẽ chỉ hiện trong danh sách. Dữ liệu công ty đang pending, chưa dùng làm fallback.`;
-      await ai(escapeHtml(message),r,0);chips(['Căn nào có giá thấp nhất?','Tìm thêm tiện ích gần căn','Quay lại tìm nhà'])
-    }else{await ai('Google Search chưa trả tin phù hợp. Kho căn nội bộ công ty đang pending nên chưa có dữ liệu dự phòng.',r,0);chips(['Thử khu vực khác','Sửa tiêu chí tìm nhà'])}
-    if(LIST.some(item=>item.ll))tour(r);
+    const q=encodeURIComponent(lastQuestion);
+    const [coRes,webRes]=await Promise.allSettled([
+      fetch('/api/v1/search?q='+q+'&limit=30&web=false&channel=map',{headers:{Accept:'application/json'}}).then(async res=>{const d=await res.json();if(!res.ok)throw new Error(d.error?.message||`HTTP ${res.status}`);return d}),
+      fetch('/api/v1/listings/search?q='+q+'&limit=3',{headers:{Accept:'application/json'}}).then(async res=>{const d=await res.json();if(!res.ok)throw new Error(d.detail||`HTTP ${res.status}`);return d})
+    ]);
+    if(!alive(r))return;
+    const co=coRes.status==='fulfilled'?coRes.value:null,web=webRes.status==='fulfilled'?webRes.value:null;
+    const units=co?co.units.items:[];
+    const company=(co?co.projects:[]).slice(0,8).map((p,i)=>({id:i+1,kind:'company',ll:p.location?[p.location.lat,p.location.lng]:null,coordinates:null,
+      price:p.stats.price_min!=null?money(p.stats.price_min)+' – '+money(p.stats.price_max):'Chưa có giá',priceVnd:p.stats.price_min,t:p.name,title:p.name,
+      d:'Kho công ty',w:'Kho công ty',url:p.links.google_maps,website:p.links.website,stats:p.stats,units:units.filter(u=>u.project.id===p.id),images:[],
+      why:p.stats.units+' căn khớp',s:['Kho công ty',p.location?'Vị trí dự án (chưa xác minh)':'Chưa có tọa độ dự án']}));
+    const webList=(web?web.results:[]).map((item,index)=>({id:company.length+index+1,kind:'web',ll:item.coordinates?[item.coordinates.lat,item.coordinates.lon]:null,coordinates:item.coordinates||null,price:item.price_text||'Giá chưa có trong trích đoạn',priceVnd:item.price_vnd,title:item.title,t:item.title,w:item.source_domain,d:item.source_domain,url:item.url,why:item.snippet||'Không có mô tả trong kết quả tìm kiếm.',address:item.address,areaSqm:item.area_sqm,bedrooms:item.bedrooms,bathrooms:item.bathrooms,propertyType:item.property_type,images:item.images||[],s:[item.source_domain,item.coordinates?(item.coordinates.precision==='address'?'Đã định vị địa chỉ':'Vị trí gần đúng'):'Chưa định vị được tin này'],m:1,searchRank:item.search_rank}));
+    LIST=[...company,...webList];
+    drawPins();rail();
+    const located=LIST.filter(item=>item.ll);
+    if(LIST.length){$('rail').classList.add('on');if(located.length)map.flyToBounds(L.latLngBounds(located.map(item=>item.ll)),{padding:[80,80],maxZoom:15,duration:1.2})}
+    const parts=[];
+    if(co)parts.push(co.summary.units_total?`Kho công ty có <b>${co.summary.units_total.toLocaleString('vi-VN')}</b> căn ở <b>${co.summary.projects_total}</b> dự án phù hợp; ${company.filter(c=>c.ll).length}/${company.length} dự án đầu đã có vị trí trên bản đồ.`:'Kho công ty chưa có căn phù hợp.');
+    else parts.push('Không đọc được kho công ty: '+escapeHtml(coRes.reason?.message||''));
+    if(co)co.notes.forEach(n=>parts.push(escapeHtml(n)));
+    if(web)parts.push(`Google Search trả ${webList.length} tin ngoài (chưa xác minh).`);
+    else parts.push('Google Search chưa dùng được: '+escapeHtml(webRes.reason?.message||''));
+    await ai(parts.join('<br>'),r,0);
+    chips(LIST.length?['Căn nào có giá thấp nhất?','Tìm thêm tiện ích gần căn','Quay lại tìm nhà']:['Thử khu vực khác','Sửa tiêu chí tìm nhà']);
+    if(located.length)tour(r);
   }catch(error){if(alive(r)){await ai(escapeHtml(error.message),r,0);chips(['Thử lại tìm nhà','Đổi khu vực'])}}
   finally{live(null)}
 }
@@ -121,7 +151,7 @@ function backToList(){ask('Quay lại 3 căn')}
 
 function route(q){const s=q.toLowerCase();
   if(/ccmg|chứng chỉ|ôn thi|môi giới|đề thi/.test(s))return async r=>{await askBackend(q,r);chips(["Ôn tiếp phần pháp luật","Tìm nhà phù hợp","Mua nhà cần giấy tờ gì?"])};
-  if(/quay lại/.test(s))return async r=>{clearOverlay();$('rail').classList.add('on');rail();drawPins();const located=LIST.filter(item=>item.ll);if(located.length)map.flyToBounds(L.latLngBounds(located.map(item=>item.ll)),{padding:[80,80],maxZoom:15,duration:1});await ai(`Dạ, đây là ${LIST.length} tin Google Search vừa tìm được. Kho dữ liệu công ty vẫn pending.`,r);chips(['Căn nào có giá thấp nhất?','Tìm thêm tiện ích gần căn?'])};
+  if(/quay lại/.test(s))return async r=>{clearOverlay();$('rail').classList.add('on');rail();drawPins();const located=LIST.filter(item=>item.ll);if(located.length)map.flyToBounds(L.latLngBounds(located.map(item=>item.ll)),{padding:[80,80],maxZoom:15,duration:1});await ai(`Dạ, đây là ${LIST.length} kết quả vừa tìm (kho công ty và Google Search).`,r);chips(['Căn nào có giá thấp nhất?','Tìm thêm tiện ích gần căn?'])};
   if(/quy hoạch sử dụng|xem quy hoạch/.test(s)&&state.legal)return sQH;
   if(/còn bao nhiêu|m²\?|lùi/.test(s))return sArea;
   if(/đặt lịch|gặp sale|gọi/.test(s))return sBook;
