@@ -93,6 +93,7 @@ class WebHit:
     project_id: int | None = None
     fetched_at: datetime | None = None
     verified: bool = False
+    images: list[str] = field(default_factory=list)
 
 
 @dataclass

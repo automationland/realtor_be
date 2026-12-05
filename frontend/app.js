@@ -61,7 +61,7 @@ function card(l){
   '<div class="specs">'+features.map(item=>'<span>'+item+'</span>').join('')+'<span>'+location+'</span></div><div class="why">'+snippet+'</div>'+
   '<div class="acts">'+(url?'<a class="btn web-open" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Mở trang '+source+' ↗</a>':'')+'<button class="btn sec" onclick="toast(\'Giá và thông tin lấy từ tin ngoài, chưa được sale xác minh\')">Chưa xác minh</button></div></div>'}
 function money(v){if(!Number.isFinite(v))return '—';return v>=1e9?(v/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ':(v/1e6).toLocaleString('vi-VN',{maximumFractionDigits:0})+' tr'}
-const DEFAULT_PROJECT_IMG='/ui/img/project-default.svg';
+const DEFAULT_PROJECT_IMG='/ui/img/project-default.jpg';
 function coImages(l){return (l.images||[]).filter(u=>typeof u==='string'&&u.startsWith('/api/v1/media/'))}
 function companyCard(l){
   const st=l.stats,types=Object.entries(st.by_type||{}).slice(0,5).map(([k,v])=>'<span>'+escapeHtml(k)+': '+v+'</span>').join('');
@@ -97,6 +97,7 @@ function rail(){
   const svg='<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>';
   $('cards').innerHTML=LIST.map(l=>l.kind==='company'?coRail(l):webRail(l)).join('');
   $('cards').querySelectorAll('.rimg img').forEach(img=>img.addEventListener('error',()=>{const fallback=document.createElement('span');fallback.className='rimg-empty';fallback.textContent='⌂';img.replaceWith(fallback)}));
+  $('cards').onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();$('cards').scrollBy({left:e.deltaY*1.2,behavior:'smooth'})}};
   $('cards').querySelectorAll('.rsrc').forEach(a=>a.addEventListener('click',e=>e.stopPropagation()));
   $('cards').querySelectorAll('.rc').forEach(c=>c.onclick=()=>{stopTour();focus(Number(c.dataset.id))})
 }
@@ -119,7 +120,7 @@ function clearOverlay(){map.addLayer(layers);['mode','legend','sheetTitle'].forE
 function webRail(l){const url=safeListingUrl(l.url),dom=String(l.d||'web'),photo=safeImageUrl(l.images?.[0]);
   return '<article class="rc web'+(state.focus==l.id?' sel':'')+'" data-id="'+l.id+'">'+(photo?'<div class="rimg"><img src="'+escapeHtml(photo)+'" alt="" loading="lazy" referrerpolicy="no-referrer"></div>':'')+
   '<div class="rb"><div class="wtop"><span class="wav">'+escapeHtml(dom.charAt(0).toUpperCase())+'</span><span class="wdom">'+escapeHtml(dom)+'</span><span class="wtag">TIN WEB</span></div>'+
-  '<span class="p">'+escapeHtml(l.price)+'</span><b>'+escapeHtml(l.t)+'</b>'+
+  (Number.isFinite(l.priceVnd)&&l.priceVnd>0?'<span class="p">'+escapeHtml(money(l.priceVnd))+'</span>':'<span class="p nop">Xem giá trên tin</span>')+'<b>'+escapeHtml(l.t)+'</b>'+
   (url?'<a class="rsrc" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Mở trang ↗</a>':'')+'</div></article>'}
 function coRail(l){return '<article class="rc co'+(state.focus==l.id?' sel':'')+'" data-id="'+l.id+'"><div class="rimg"><img src="'+escapeHtml(coImages(l)[0]||DEFAULT_PROJECT_IMG)+'" alt="" loading="lazy"></div><div class="rb"><div class="wtop"><span class="wav co">C</span><span class="wdom">Kho công ty</span><span class="wtag co">'+l.stats.units+' căn</span></div>'+
   '<span class="p">'+escapeHtml(l.price)+'</span><b>'+escapeHtml(l.t)+'</b><small>'+escapeHtml(l.s[1])+(l.webListings?.length?' · '+l.webListings.length+' tin web':'')+'</small></div></article>'}

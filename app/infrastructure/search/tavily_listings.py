@@ -17,6 +17,13 @@ class TavilyListingSearch:
         except Exception as exc:
             raise SearchUnavailable('Tavily không trả kết quả; thử lại sau.') from exc
         return [
-            {'title': h.title, 'url': h.url, 'snippet': h.snippet, 'source_domain': h.domain, 'search_rank': i + 1}
+            {
+                'title': h.title,
+                'url': h.url,
+                'snippet': h.snippet,
+                'source_domain': h.domain,
+                'search_rank': i + 1,
+                'images': h.images,
+            }
             for i, h in enumerate(hits[:limit])
         ]
