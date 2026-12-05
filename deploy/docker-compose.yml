@@ -5,8 +5,12 @@ x-app: &app
   environment:
     DATABASE_URL: postgresql+psycopg://realtor:${POSTGRES_PASSWORD}@db:5432/realtor
     MEDIA_DIR: /data/media
+    QDRANT_URL: http://qdrant:6333
+    QDRANT_FAQ_COLLECTION: ${QDRANT_FAQ_COLLECTION:-realtor_faq_v1}
+    PROPERTY_QDRANT_COLLECTION: ${PROPERTY_QDRANT_COLLECTION:-real_estate_ai}
+    EMBEDDING_MODEL: ${EMBEDDING_MODEL:-AITeamVN/Vietnamese_Embedding}
   volumes:
-    - media:/data/media
+    - ../data/media:/data/media
   depends_on:
     db:
       condition: service_healthy
@@ -21,10 +25,20 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    ports:
+      - 127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U realtor -d realtor"]
       interval: 5s
       retries: 20
+
+  qdrant:
+    image: ${QDRANT_IMAGE:-qdrant/qdrant:v1.20.0}
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${QDRANT_HOST_PORT:-6335}:6333
+    volumes:
+      - qdrantdata:/qdrant/storage
 
   api:
     <<: *app
@@ -33,18 +47,62 @@ services:
       dockerfile: deploy/Dockerfile
       args:
         DEV: ${DEV:-0}
+        EMBEDDINGS: "1"
     restart: unless-stopped
     ports:
       - 127.0.0.1:${API_PORT:-8840}:8000
+    environment:
+      DATABASE_URL: postgresql+psycopg://realtor:${POSTGRES_PASSWORD}@db:5432/realtor
+      MEDIA_DIR: /data/media
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_FAQ_COLLECTION: ${QDRANT_FAQ_COLLECTION:-realtor_faq_v1}
+      PROPERTY_QDRANT_COLLECTION: ${PROPERTY_QDRANT_COLLECTION:-real_estate_ai}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-AITeamVN/Vietnamese_Embedding}
+      POSTGRES_SERVER: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: realtor
+      POSTGRES_USER: realtor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      SECURITY_SECRET_KEY: ${SECURITY_SECRET_KEY:?}
+      AUTH_DISABLED: ${AUTH_DISABLED:-false}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    volumes:
+      - ../data/media:/data/media
+      - ../upload:/srv/upload
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+
+  scheduler:
+    <<: *app
+    restart: unless-stopped
+    command: ["python", "-m", "app.interfaces.cli", "jobs", "scheduler"]
+    depends_on:
+      db:
+        condition: service_healthy
 
   worker:
     <<: *app
+    image: realtor-ai-worker:latest
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        DEV: ${DEV:-0}
+        EMBEDDINGS: "1"
+        DOCUMENT_TOOLS: "1"
     profiles: [jobs]
     volumes:
-      - media:/data/media
-      - ../import:/import:ro
-    command: ["python", "-m", "app.interfaces.cli", "stats"]
+      - ../data/media:/data/media
+    command: ["python", "-m", "app.interfaces.cli", "knowledge-worker"]
+    depends_on:
+      db:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
 
 volumes:
   pgdata:
-  media:
+  qdrantdata:

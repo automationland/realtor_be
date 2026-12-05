@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.domain.entities import ImportReport, ProjectDraft, UnitDraft
 from app.domain.services.normalize import project_code
+from app.infrastructure.db.listings import SqlListingRepository, SqlSearchLogRepository, SqlWebCacheRepository
 from app.infrastructure.db.models import (
     DriveRootRow,
     ImportBatchRow,
@@ -15,7 +16,10 @@ from app.infrastructure.db.models import (
     ProjectRow,
     UnitRow,
 )
+from app.infrastructure.db.media import SqlMediaRepository
+from app.infrastructure.db.poi import SqlPoiRepository, SqlRouteCacheRepository
 from app.infrastructure.db.session import new_session
+from app.infrastructure.db.web_listings import SqlJobRunRepository, SqlWebListingRepository
 
 _BATCH = 2000
 
@@ -111,6 +115,14 @@ class SqlUnitOfWork:
         self.units = SqlUnitRepository(self.session)
         self.batches = SqlImportBatchRepository(self.session)
         self.stats = SqlStatsRepository(self.session)
+        self.listings = SqlListingRepository(self.session)
+        self.web_cache = SqlWebCacheRepository(self.session)
+        self.search_logs = SqlSearchLogRepository(self.session)
+        self.web_listings = SqlWebListingRepository(self.session)
+        self.job_runs = SqlJobRunRepository(self.session)
+        self.media = SqlMediaRepository(self.session)
+        self.poi = SqlPoiRepository(self.session)
+        self.routes = SqlRouteCacheRepository(self.session)
         return self
 
     def __exit__(self, *exc) -> None:

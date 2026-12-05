@@ -8,11 +8,13 @@ from sqlalchemy import (
     Computed,
     Date,
     DateTime,
+    CheckConstraint,
     ForeignKey,
     Index,
     Integer,
     Numeric,
     SmallInteger,
+    String,
     Text,
     UniqueConstraint,
     func,
@@ -48,6 +50,9 @@ class ProjectRow(Base):
     old_address: Mapped[str | None] = mapped_column(Text)
     location = mapped_column(Geometry('POINT', srid=4326), nullable=True)
     location_checked: Mapped[bool] = mapped_column(Boolean, server_default='false')
+    location_source: Mapped[str | None] = mapped_column(Text)
+    website: Mapped[str | None] = mapped_column(Text)
+    map_url: Mapped[str | None] = mapped_column(Text)
     is_public: Mapped[bool] = mapped_column(Boolean, server_default='true')
     updated_at: Mapped[datetime] = _updated_at()
 
@@ -188,6 +193,56 @@ class PaymentInstallmentRow(Base):
     sheet: Mapped[PriceSheetRow] = relationship(back_populates='installments')
 
 
+class KnowledgeDocumentRow(Base):
+    __tablename__ = 'knowledge_document'
+    __table_args__ = (
+        UniqueConstraint('project_id', 'source_sha256'),
+        CheckConstraint(
+            "status IN ('queued', 'processing', 'pending_review', 'approved', 'rejected', 'failed', 'superseded')",
+            name='ck_knowledge_document_status',
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey('project.id'), index=True)
+    source_filename: Mapped[str] = mapped_column(Text)
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    source_version: Mapped[str] = mapped_column(Text, server_default='unversioned')
+    status: Mapped[str] = mapped_column(Text, server_default='pending_review', index=True)
+    storage_path: Mapped[str | None] = mapped_column(Text)
+    file_ext: Mapped[str | None] = mapped_column(String(12))
+    content_type: Mapped[str | None] = mapped_column(Text)
+    parser_version: Mapped[str | None] = mapped_column(Text)
+    processing_error: Mapped[str | None] = mapped_column(Text)
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expected_faq_count: Mapped[int | None] = mapped_column(Integer)
+    extracted_faq_count: Mapped[int] = mapped_column(Integer)
+    review_notes: Mapped[list | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class KnowledgeIngestJobRow(Base):
+    __tablename__ = 'knowledge_ingest_job'
+    __table_args__ = (
+        UniqueConstraint('document_id', name='uq_knowledge_ingest_job_document'),
+        CheckConstraint(
+            "status IN ('queued', 'running', 'retry_wait', 'completed', 'dead_letter')",
+            name='ck_knowledge_ingest_job_status',
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey('knowledge_document.id', ondelete='CASCADE'), index=True)
+    status: Mapped[str] = mapped_column(Text, server_default='queued', index=True)
+    attempts: Mapped[int] = mapped_column(Integer, server_default='0')
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
 class FaqRow(Base):
     __tablename__ = 'faq'
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -197,6 +252,20 @@ class FaqRow(Base):
     question: Mapped[str] = mapped_column(Text)
     answer: Mapped[str] = mapped_column(Text)
     source_doc: Mapped[str | None] = mapped_column(Text)
+    domain: Mapped[str] = mapped_column(Text, server_default='housing')
+    document_id: Mapped[int | None] = mapped_column(ForeignKey('knowledge_document.id'), index=True)
+    section_no: Mapped[int | None] = mapped_column(SmallInteger)
+    question_no: Mapped[int | None] = mapped_column(SmallInteger)
+    raw_question: Mapped[str | None] = mapped_column(Text)
+    raw_answer: Mapped[str | None] = mapped_column(Text)
+    source_locator: Mapped[dict | None] = mapped_column(JSONB)
+    content_sha256: Mapped[str | None] = mapped_column(String(64), index=True)
+    qdrant_point_id: Mapped[str | None] = mapped_column(String(36))
+    embedding_model: Mapped[str | None] = mapped_column(Text)
+    embedding_revision: Mapped[str | None] = mapped_column(Text)
+    embedding_status: Mapped[str] = mapped_column(Text, server_default='pending', index=True)
+    embedding_error: Mapped[str | None] = mapped_column(Text)
+    embedded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     verify_status: Mapped[str] = mapped_column(Text, server_default='Chưa xác minh')
     verified_by: Mapped[str | None] = mapped_column(Text)
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -261,3 +330,119 @@ class AuditLogRow(Base):
     before: Mapped[dict | None] = mapped_column(JSONB)
     after: Mapped[dict | None] = mapped_column(JSONB)
     at: Mapped[datetime] = _created_at()
+
+
+class WebSourceRow(Base):
+    __tablename__ = 'web_source'
+    __table_args__ = (UniqueConstraint('query_norm', 'url'), Index('ix_web_source_query', 'query_norm', 'fetched_at'))
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    query_norm: Mapped[str] = mapped_column(Text)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey('project.id'), index=True)
+    provider: Mapped[str] = mapped_column(Text)
+    rank: Mapped[int] = mapped_column(SmallInteger, server_default='0')
+    url: Mapped[str] = mapped_column(Text)
+    domain: Mapped[str | None] = mapped_column(Text)
+    title: Mapped[str | None] = mapped_column(Text)
+    snippet: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text, server_default='other')
+    facts: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    status: Mapped[str] = mapped_column(Text, server_default='suggested', index=True)
+    fetched_at: Mapped[datetime] = _created_at()
+    reviewed_by: Mapped[str | None] = mapped_column(Text)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class SearchLogRow(Base):
+    __tablename__ = 'search_log'
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    query: Mapped[str] = mapped_column(Text)
+    parsed: Mapped[dict] = mapped_column(JSONB)
+    parser: Mapped[str] = mapped_column(Text, server_default='rule')
+    channel: Mapped[str | None] = mapped_column(Text)
+    unit_hits: Mapped[int] = mapped_column(Integer)
+    project_hits: Mapped[int] = mapped_column(Integer)
+    web_hits: Mapped[int] = mapped_column(Integer, server_default='0')
+    web_status: Mapped[str | None] = mapped_column(Text)
+    took_ms: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class WebListingRow(Base):
+    __tablename__ = 'web_listing'
+    __table_args__ = (
+        Index('ix_web_listing_filter', 'kind', 'status', 'price_vnd'),
+        Index('ix_web_listing_geo', 'location', postgresql_using='gist'),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    url: Mapped[str] = mapped_column(Text, unique=True)
+    domain: Mapped[str] = mapped_column(Text, index=True)
+    title: Mapped[str] = mapped_column(Text)
+    snippet: Mapped[str | None] = mapped_column(Text)
+    image_urls: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default='{}')
+    kind: Mapped[str] = mapped_column(Text, server_default='page')
+    project_id: Mapped[int | None] = mapped_column(ForeignKey('project.id'), index=True)
+    price_vnd: Mapped[int | None] = mapped_column(Money)
+    price_text: Mapped[str | None] = mapped_column(Text)
+    area_m2: Mapped[Decimal | None] = mapped_column(Area)
+    bedrooms: Mapped[int | None] = mapped_column(SmallInteger)
+    category: Mapped[str | None] = mapped_column(Text)
+    unit_types: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default='{}')
+    directions: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default='{}')
+    address: Mapped[str | None] = mapped_column(Text)
+    location = mapped_column(Geometry('POINT', srid=4326, spatial_index=False), nullable=True)
+    location_source: Mapped[str | None] = mapped_column(Text)
+    provider: Mapped[str] = mapped_column(Text)
+    query: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default='unverified')
+    first_seen_at: Mapped[datetime] = _created_at()
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class JobRunRow(Base):
+    __tablename__ = 'job_run'
+    __table_args__ = (Index('ix_job_run_name_started', 'name', 'started_at'),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    trigger: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, server_default='running')
+    stats: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    error: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime] = _created_at()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class PoiRow(Base):
+    __tablename__ = 'poi'
+    __table_args__ = (Index('ix_poi_geo', 'location', postgresql_using='gist'),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    source_ref: Mapped[str] = mapped_column(Text, unique=True)
+    category: Mapped[str] = mapped_column(Text, index=True)
+    name: Mapped[str] = mapped_column(Text)
+    address: Mapped[str | None] = mapped_column(Text)
+    location = mapped_column(Geometry('POINT', srid=4326, spatial_index=False), nullable=False)
+    source: Mapped[str] = mapped_column(Text, server_default='osm')
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PoiScanRow(Base):
+    __tablename__ = 'poi_scan'
+    project_id: Mapped[int] = mapped_column(ForeignKey('project.id'), primary_key=True)
+    radius_m: Mapped[int] = mapped_column(Integer)
+    found: Mapped[int] = mapped_column(Integer, server_default='0')
+    status: Mapped[str] = mapped_column(Text)
+    scanned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RouteCacheRow(Base):
+    __tablename__ = 'route_cache'
+    __table_args__ = (UniqueConstraint('mode', 'from_key', 'to_key', name='uq_route_cache_key'),)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    mode: Mapped[str] = mapped_column(Text)
+    from_key: Mapped[str] = mapped_column(Text)
+    to_key: Mapped[str] = mapped_column(Text)
+    distance_m: Mapped[int] = mapped_column(Integer)
+    duration_s: Mapped[int] = mapped_column(Integer)
+    provider: Mapped[str] = mapped_column(Text)
+    path = mapped_column(Geometry('LINESTRING', srid=4326, spatial_index=False), nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
