@@ -10,7 +10,10 @@ const satelliteLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/s
 L.control.zoom({position:'topright'}).addTo(map);
 const ic=h=>L.divIcon({className:'',html:h,iconSize:[0,0]});
 let layers=L.layerGroup().addTo(map);
-function setBasemap(type){const satellite=type==='satellite';if(satellite){if(map.hasLayer(streetLayer))map.removeLayer(streetLayer);if(!map.hasLayer(satelliteLayer))satelliteLayer.addTo(map);if(!map.hasLayer(satelliteLabels))satelliteLabels.addTo(map)}else{if(map.hasLayer(satelliteLabels))map.removeLayer(satelliteLabels);if(map.hasLayer(satelliteLayer))map.removeLayer(satelliteLayer);if(!map.hasLayer(streetLayer))streetLayer.addTo(map)}document.querySelectorAll('[data-basemap]').forEach(button=>{const active=button.dataset.basemap===type;button.classList.toggle('on',active);button.setAttribute('aria-pressed',String(active))});requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
+const planLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri, HERE, Garmin, (c) OpenStreetMap contributors',maxZoom:22,maxNativeZoom:17});
+let basemap='street';
+/* street = 2D, satellite = Vệ tinh, plan = nền 2D làm xám nhạt kiểu bản đồ địa chính (bật cùng lớp Địa chính) */
+function setBasemap(type){basemap=type;const want={street:[streetLayer],satellite:[satelliteLayer,satelliteLabels],plan:[planLayer]}[type]||[streetLayer];for(const l of [streetLayer,satelliteLayer,satelliteLabels,planLayer])if(!want.includes(l)&&map.hasLayer(l))map.removeLayer(l);for(const l of want)if(!map.hasLayer(l))l.addTo(map);$('map').classList.toggle('plan-map',type==='plan');document.querySelectorAll('[data-basemap]').forEach(button=>{const active=button.dataset.basemap===type;button.classList.toggle('on',active);button.setAttribute('aria-pressed',String(active))});if(parcelOn)loadParcels().catch(()=>{});requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
 document.querySelectorAll('[data-basemap]').forEach(button=>button.addEventListener('click',()=>setBasemap(button.dataset.basemap)));
 
 /* ---------- tiện ích ---------- */
@@ -237,7 +240,7 @@ $('tourPause').onclick=()=>{state.paused=!state.paused;$('tourPause').textConten
 $('tourNext').onclick=()=>{state.skip=true;state.paused=false;$('tourPause').textContent='❚❚ Tạm dừng'};
 
 /* ---------- các kịch bản ---------- */
-function clearOverlay(){map.addLayer(layers);['mode','legend','sheetTitle'].forEach(i=>$(i).classList.remove('on'));$('sheet').classList.remove('on');$('pinfo').classList.remove('on')}
+function clearOverlay(){map.addLayer(layers);['mode','legend'].forEach(i=>$(i).classList.remove('on'));if(!parcelOn)$('sheetTitle').classList.remove('on');$('sheet').classList.remove('on');$('pinfo').classList.remove('on')}
 function webRail(l){const url=safeListingUrl(l.url),dom=String(l.d||'web'),photo=safeImageUrl(l.images?.[0]);
   return '<article class="rc web'+(state.focus==l.id?' sel':'')+'" data-id="'+l.id+'">'+(photo?'<div class="rimg"><img src="'+escapeHtml(photo)+'" alt="" loading="lazy" referrerpolicy="no-referrer"></div>':'')+
   '<div class="rb"><div class="wtop"><span class="wav">'+escapeHtml(dom.charAt(0).toUpperCase())+'</span><span class="wdom">'+escapeHtml(dom)+'</span><span class="wtag">TIN WEB</span></div>'+
@@ -292,6 +295,54 @@ async function sOther(r){await askBackend(lastQuestion,r);
   chips(['Ôn thi chứng chỉ môi giới CCMG','Tư vấn thuế phí khi mua nhà','Tìm nhà Bình Tân dưới 7 tỷ'])}
 function backToList(){ask('Quay lại 3 căn')}
 
+/* ---------- địa chính (thử nghiệm): thửa đất đọc từ ảnh sổ trong tin rao ---------- */
+var parcelLayer=L.layerGroup(),parcelOn=false,parcelTimer=null;
+function parcelPopup(p){const sur=p.method==='surveyed',url=safeListingUrl(p.url||''),img=safeListingUrl(p.source_image||'');
+  return '<div class="parcel-pop"><b>Thửa '+escapeHtml(p.parcel_no||'?')+' · Tờ '+escapeHtml(p.sheet_no||'?')+'</b><br><span class="tag'+(sur?' sur':'')+'">'+(sur?'THEO TOẠ ĐỘ TRÊN SỔ':'ƯỚC LƯỢNG')+'</span><br>'+
+  (p.area_m2?'Diện tích: <b>'+Number(p.area_m2).toLocaleString('vi-VN')+' m²</b><br>':'')+(p.price_text?'Giá rao: <b>'+escapeHtml(p.price_text)+'</b><br>':'')+(p.address?escapeHtml(p.address)+'<br>':'')+
+  (url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Mở tin trên '+escapeHtml(p.domain||'web')+' ↗</a>':'')+(img?' · <a href="'+escapeHtml(img)+'" target="_blank" rel="noopener noreferrer">Ảnh sổ ↗</a>':'')+
+  '<small>'+escapeHtml(p.note||'')+'</small></div>'}
+function edgeM(a,b){const k=Math.PI/180,lat=(a[0]+b[0])/2*k,s2=Math.sin(lat)**2,e2=0.00669437999014,A=6378137,m=A*(1-e2)/Math.pow(1-e2*s2,1.5),n=A/Math.sqrt(1-e2*s2)*Math.cos(lat);
+  const dy=(b[0]-a[0])*k*m,dx=(b[1]-a[1])*k*n;return {len:Math.hypot(dx,dy),dx,dy}}
+function parcelLabels(ring,p,sur){const c=ring.slice(0,-1).reduce((s,q)=>[s[0]+q[0]/(ring.length-1),s[1]+q[1]/(ring.length-1)],[0,0]);const d=sur?2:1,out=[],fmt=v=>v.toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d});
+  for(let i=0;i<ring.length-1;i++){const a=ring[i],b=ring[i+1],e=edgeM(a,b);if(e.len<0.5)continue;
+    let ang=-Math.atan2(e.dy,e.dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+    const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],v=edgeM(c,mid),r=ang*Math.PI/180,out_=Math.sin(r)*v.dx+Math.cos(r)*v.dy>0;
+    out.push(L.marker(mid,{interactive:false,icon:L.divIcon({className:'pl-edge',iconSize:[0,0],html:'<span style="transform:translate(-50%,-50%) rotate('+ang.toFixed(1)+'deg) translateY('+(out_?-9:9)+'px)">'+(sur?'':'≈')+fmt(e.len)+'</span>'})}));
+    if(sur)out.push(L.marker(a,{interactive:false,icon:L.divIcon({className:'pl-vtx',iconSize:[0,0],html:'<span>'+(i+1)+'</span>'})}))}
+  out.push(L.marker(c,{interactive:false,icon:L.divIcon({className:'pl-mid',iconSize:[0,0],html:'<span><b>'+escapeHtml(p.parcel_no||'?')+'</b><i>'+(p.area_m2?Number(p.area_m2).toLocaleString('vi-VN'):'')+'</i></span>'})}));
+  return out}
+const parcelLabelLayer=L.layerGroup(),parcelPinLayer=L.layerGroup();
+function syncParcelLabels(){const z=map.getZoom(),show=parcelOn&&z>=17.5,pins=parcelOn&&z<16;if(show&&!map.hasLayer(parcelLabelLayer))parcelLabelLayer.addTo(map);if(!show&&map.hasLayer(parcelLabelLayer))map.removeLayer(parcelLabelLayer);if(pins&&!map.hasLayer(parcelPinLayer))parcelPinLayer.addTo(map);if(!pins&&map.hasLayer(parcelPinLayer))map.removeLayer(parcelPinLayer)}
+function parcelBounds(f){return L.latLngBounds(f.geometry.coordinates[0].map(([lng,lat])=>[lat,lng]))}
+function flyToParcel(f){map.flyToBounds(parcelBounds(f),{maxZoom:20.6,padding:[160,160],duration:1.2})}
+map.on('zoomend',syncParcelLabels);
+function drawParcels(fc){parcelLayer.clearLayers();parcelLabelLayer.clearLayers();parcelPinLayer.clearLayers();for(const f of fc.features||[]){const p=f.properties,sur=p.method==='surveyed';
+  const g=L.geoJSON(f,{style:()=>({color:basemap==='satellite'?(sur?'#F87171':'#FBBF24'):(sur?'#B91C1C':'#111827'),weight:basemap==='satellite'?2.5:1.6,dashArray:sur?null:'6 4',fillColor:sur?'#FCA5A5':'#FDE68A',fillOpacity:basemap==='satellite'?.25:.45})}).bindPopup(parcelPopup(p),{maxWidth:300});
+  g.bindTooltip('Thửa '+(p.parcel_no||'?')+' · '+(p.area_m2?Number(p.area_m2).toLocaleString('vi-VN')+' m²':''),{direction:'top',className:'parcel-label'});
+  parcelLayer.addLayer(g);const ring=f.geometry.coordinates[0].map(([lng,lat])=>[lat,lng]);parcelLabels(ring,p,sur).forEach(m=>parcelLabelLayer.addLayer(m));
+  const pin=L.marker(parcelBounds(f).getCenter(),{icon:L.divIcon({className:'parcel-pin'+(sur?' sur':''),html:'<b>Thửa '+escapeHtml(p.parcel_no||'?')+'</b><span>'+(p.area_m2?Number(p.area_m2).toLocaleString('vi-VN')+' m²':'')+'</span>',iconSize:null,iconAnchor:[0,0]})});pin.on('click',()=>flyToParcel(f));parcelPinLayer.addLayer(pin)}
+  syncParcelLabels();return fc.features||[]}
+async function loadParcels(all){const b=map.getBounds(),q=all?'':'?bbox='+[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(v=>v.toFixed(6)).join(',');
+  const res=await fetch('/api/v1/map/parcels'+q,{headers:{Accept:'application/json'}});const d=await res.json();if(!res.ok)throw new Error(d.error?.message||d.detail||'HTTP '+res.status);return drawParcels(d)}
+function setParcels(on){parcelOn=on;const t=$('parcelToggle');t.classList.toggle('on',on);t.setAttribute('aria-pressed',String(on));$('sheetTitle').classList.toggle('on',on);
+  if(on){if(basemap==='street')setBasemap('plan');parcelLayer.addTo(map);loadParcels().catch(e=>toast('Không tải được lớp địa chính: '+e.message))}else{if(basemap==='plan')setBasemap('street');map.removeLayer(parcelLayer);parcelLayer.clearLayers();parcelLabelLayer.clearLayers();parcelPinLayer.clearLayers();syncParcelLabels()}}
+$('parcelToggle').addEventListener('click',()=>setParcels(!parcelOn));
+map.on('moveend',()=>{if(!parcelOn)return;clearTimeout(parcelTimer);parcelTimer=setTimeout(()=>loadParcels().catch(()=>{}),350)});
+async function sParcel(r){live('đang tải lớp địa chính');let feats=[];
+  try{if(!parcelOn){parcelOn=true;setParcels(true)}feats=await loadParcels(true)}catch(e){live(null);await ai('Không tải được lớp địa chính: '+escapeHtml(e.message),r);return}
+  live(null);if(!alive(r))return;
+  if(!feats.length){await ai('Chưa có thửa đất nào được đọc từ ảnh sổ trong tin rao. Lớp địa chính hiện chỉ có khi tin đăng kèm ảnh sổ rõ số tờ, số thửa.',r);return}
+  setBasemap('plan');const q=(lastQuestion||'').toLowerCase(),num=(q.match(/thửa\s*(?:số\s*)?(\d+)/)||[])[1];
+  const hit=feats.find(f=>num&&String(f.properties.parcel_no)===num)||feats.find(f=>{const a=(f.properties.address||'').toLowerCase();return a&&a.split(',').some(w=>{w=w.replace(/\(.*?\)/g,'').trim();return w.length>5&&q.includes(w)})});
+  if(hit||feats.length===1){const f=hit||feats[0],p=f.properties;flyToParcel(f);
+    await ai('Đây là <b>thửa '+escapeHtml(p.parcel_no||'?')+', tờ '+escapeHtml(p.sheet_no||'?')+'</b>'+(p.area_m2?' · '+Number(p.area_m2).toLocaleString('vi-VN')+' m²':'')+(p.address?' — '+escapeHtml(p.address):'')+'.<br>'+(p.method==='surveyed'?'Vẽ theo bảng toạ độ góc ranh in trên sổ (đủ các góc, nên độ dài cạnh và diện tích khớp sổ).':'Vị trí 1 góc thửa lấy từ toạ độ VN-2000 trên sổ; hình thửa ước lượng theo kích thước (nét đứt).')+'<br>Bấm vào thửa để mở tin gốc và ảnh sổ.',r);
+    chips(['Xem trên ảnh vệ tinh',...feats.filter(x=>x!==f).slice(0,2).map(x=>'Xem thửa '+x.properties.parcel_no),'Tắt lớp địa chính']);return}
+  map.flyToBounds(L.featureGroup(parcelLayer.getLayers()).getBounds(),{maxZoom:20.6,padding:[160,160],duration:1.2});
+  const lines=feats.slice(0,5).map(f=>{const p=f.properties;return '• <b>Thửa '+escapeHtml(p.parcel_no||'?')+', tờ '+escapeHtml(p.sheet_no||'?')+'</b>'+(p.area_m2?' · '+Number(p.area_m2).toLocaleString('vi-VN')+' m²':'')+(p.price_text?' · '+escapeHtml(p.price_text):'')+(p.address?'<br>&nbsp;&nbsp;'+escapeHtml(p.address):'')+'<br>&nbsp;&nbsp;'+(p.method==='surveyed'?'Vẽ theo toạ độ góc ranh in trên sổ.':'Vị trí 1 góc thửa lấy từ toạ độ VN-2000 trên sổ; hình thửa ước lượng theo kích thước (nét đứt).')}).join('<br>');
+  await ai('Em đã bật lớp <b>Địa chính (thử nghiệm)</b> và chỉ trên bản đồ '+feats.length+' thửa đất đọc được từ ảnh sổ trong tin rao (kèm độ dài từng cạnh; bấm <b>Vệ tinh</b> để đối chiếu với ảnh thật):<br>'+lines+'<br><br>Lưu ý: đây là thông tin đọc từ ảnh người bán đăng, chưa đối chiếu cơ quan đăng ký đất đai. Bấm vào thửa để mở tin gốc và ảnh sổ.',r);
+  chips([...feats.slice(0,3).map(x=>'Xem thửa '+x.properties.parcel_no),'Tắt lớp địa chính'])}
+
 function route(q){const s=q.toLowerCase();
   if(/ccmg|chứng chỉ|ôn thi|môi giới|đề thi/.test(s))return async r=>{await askBackend(q,r);chips(["Ôn tiếp phần pháp luật","Tìm nhà phù hợp","Mua nhà cần giấy tờ gì?"])};
   if(/quay lại/.test(s))return async r=>{clearOverlay();$('rail').classList.add('on');rail();drawPins();const located=LIST.filter(item=>item.ll);if(located.length)map.flyToBounds(L.latLngBounds(located.map(item=>item.ll)),{padding:[80,80],maxZoom:15,duration:1});await ai(`Dạ, đây là ${LIST.length} kết quả vừa tìm (kho công ty và Google Search).`,r);chips(['Căn nào có giá thấp nhất?','Tìm thêm tiện ích gần căn?'])};
@@ -300,6 +351,9 @@ function route(q){const s=q.toLowerCase();
   if(/đặt lịch|gặp sale|gọi/.test(s))return sBook;
   if(/so sánh|căn tương tự|tìm căn giống|chi tiết căn|thông tin căn|mã căn/.test(s))return sOther;
   if(/rẻ|căn 2|căn số 2|mã lò/.test(s))return sCheap;
+  if(/(xem|đối chiếu).*(ảnh )?vệ tinh/.test(s)&&parcelOn)return async r=>{setBasemap('satellite');await ai('Đã chuyển sang ảnh vệ tinh để đối chiếu hình thửa với thực địa. Bấm <b>Địa chính</b> hai lần hoặc 2D để quay lại nền bản vẽ.',r)};
+  if(/tắt (lớp )?địa chính/.test(s))return async r=>{setParcels(false);await ai('Đã tắt lớp địa chính.',r)};
+  if(/địa chính|thửa đất|số thửa|thửa \d+|tờ bản đồ|ranh (đất|thửa)/.test(s))return sParcel;
   if(/luật|quy hoạch|thuế|phí|pháp lý|sổ|sang tên/.test(s))return sLegal;
   if(/(xóa|xoá|bỏ|ẩn) (các |hết )?(đường|tuyến)/.test(s)&&state.searched)return async r=>{clearRoutes();await ai('Đã xóa các đường đi trên bản đồ, icon tiện ích vẫn giữ để anh/chị bấm tiếp.',r);chips(['Đường tới bệnh viện','Đường tới trường học','Đường tới trung tâm'])};
   if(/tất cả tiện ích|các tiện ích|tiện ích (quanh|xung quanh|gần)/.test(s)&&state.searched)return sNearbyAll;
