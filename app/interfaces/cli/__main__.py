@@ -29,6 +29,8 @@ def main(argv=None) -> None:
     worker = sub.add_parser('knowledge-worker')
     worker.add_argument('--once', action='store_true', help='Process at most one queued document and exit.')
     worker.add_argument('--poll-interval', type=float, default=3.0)
+    parcel = sub.add_parser('parcel-add', help='Attach a land parcel read from a certificate photo to a web listing.')
+    parcel.add_argument('spec', help='JSON file: {"listing": {...}, "parcel": {...}, "source_image": "..."}')
     jobs = sub.add_parser('jobs')
     jsub = jobs.add_subparsers(dest='jobs_cmd', required=True)
     jsub.add_parser('list')
@@ -76,6 +78,14 @@ def main(argv=None) -> None:
         else:
             from app.infrastructure.geo.nominatim import nominatim_geocoder as geocoder
         _print(run(SqlUnitOfWork, geocoder, provider, a.limit))
+    elif a.cmd == 'parcel-add':
+        from app.application.housing.parcels import attach, parcel_from_spec
+        from app.infrastructure.config import get_settings
+
+        with open(a.spec, encoding='utf-8') as fh:
+            spec = json.load(fh)
+        p = parcel_from_spec(spec['parcel'])
+        _print(attach(SqlUnitOfWork, spec['listing'], p, spec.get('source_image'), get_settings().web_listing_ttl_days))
     elif a.cmd == 'faq-import':
         from app.infrastructure.knowledge.faq_ingestion import import_faq_documents
 

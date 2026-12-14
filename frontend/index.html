@@ -23,7 +23,7 @@
 </aside>
 <div class="stage" id="stage">
   <div id="map"></div>
-  <div class="basemap-picker" id="basemap-picker" role="group" aria-label="Chọn kiểu bản đồ"><button type="button" data-basemap="street" class="on" aria-pressed="true">2D</button><button type="button" data-basemap="satellite" aria-pressed="false">Vệ tinh</button></div>
+  <div class="basemap-picker" id="basemap-picker" role="group" aria-label="Chọn kiểu bản đồ"><button type="button" data-basemap="street" class="on" aria-pressed="true">2D</button><button type="button" data-basemap="satellite" aria-pressed="false">Vệ tinh</button><button type="button" id="parcelToggle" class="parcel-toggle" aria-pressed="false" title="Thửa đất đọc từ ảnh sổ trong tin rao (thử nghiệm)">Địa chính</button></div>
   <div class="hero" id="hero"><h1>Anh/chị muốn tìm nhà thế nào?</h1><p>Cứ hỏi như hỏi người quen. Em tìm, chỉ trên bản đồ và giải thích luôn.</p>
     <form class="bigin" id="heroForm"><input id="heroIn" placeholder="Ví dụ: Nhà Bình Tân tầm 7 tỷ, hẻm xe hơi, 4 phòng ngủ" autocomplete="off">
       <button type="button" class="ib m" id="heroMic" title="Nói"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
@@ -37,7 +37,7 @@
   <div class="rail" id="rail"><div class="rtabs" id="rtabs"></div><div class="cards" id="cards"></div></div>
   <div class="sheet" id="sheet"></div>
   <div class="mode" id="mode"><button data-m="base">Bản đồ thường</button><button data-m="dc" class="on">Địa chính</button><button data-m="qh">Quy hoạch</button></div>
-  <div class="sheetTitle" id="sheetTitle"><b>ĐỊA CHÍNH</b><br>Chưa kết nối nguồn địa chính chính thức.</div>
+  <div class="sheetTitle" id="sheetTitle"><b>ĐỊA CHÍNH · THỬ NGHIỆM</b><br>Thửa đất đọc từ ảnh sổ trong tin rao, chưa phải dữ liệu chính thức.<br><span class="pl-key est"></span> ước lượng &nbsp; <span class="pl-key sur"></span> theo toạ độ trên sổ</div>
   <div class="legend" id="legend"><b style="color:#fff">Quy hoạch</b><br>Chưa kết nối dữ liệu quy hoạch chính thức.</div>
 
   <div class="dock" id="dock"><div class="dh"><b>Trợ lý AI</b><span class="live" id="dlive" style="display:none"><i></i><span id="dliveT">đang chỉ trên bản đồ</span></span><button class="x" id="dmin" title="Thu nhỏ">▾</button></div>
