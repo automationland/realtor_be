@@ -12,11 +12,13 @@ class FallbackSearch:
 
     async def search(self, query: str, *, limit: int) -> list[dict[str, str | int]]:
         errors: list[str] = []
+        configuration_errors: list[str] = []
         for p in self.providers:
             name = getattr(p, 'name', type(p).__name__)
             try:
                 results = await p.search(query, limit=limit)
-            except SearchNotConfigured:
+            except SearchNotConfigured as exc:
+                configuration_errors.append(str(exc))
                 continue
             except SearchUnavailable as exc:
                 log.warning('web search %s unavailable: %s', name, exc)
@@ -24,6 +26,8 @@ class FallbackSearch:
                 continue
             self.last_used = name
             return results
+        if configuration_errors and not errors:
+            raise SearchNotConfigured(' | '.join(configuration_errors))
         raise SearchUnavailable(' | '.join(errors) or 'Chưa cấu hình nguồn tìm kiếm web nào.')
 
 

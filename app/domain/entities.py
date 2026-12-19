@@ -94,6 +94,7 @@ class WebHit:
     fetched_at: datetime | None = None
     verified: bool = False
     images: list[str] = field(default_factory=list)
+    raw_content: str = ''
 
 
 @dataclass

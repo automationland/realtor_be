@@ -44,6 +44,22 @@ class RouteService:
         poi = {'id': 0, 'category': 'center', 'name': c[0], 'lat': c[1], 'lng': c[2], 'label': 'Trung tâm'}
         return self._route(project, poi, mode)
 
+    def point_to_poi(self, lat: float, lng: float, poi_id: int, mode: str) -> dict | None:
+        with self.uow_factory() as uow:
+            poi = uow.poi.get(poi_id)
+        if poi is None:
+            return None
+        origin = {'id': 0, 'name': 'Vị trí căn trên tin đăng', 'location': {'lat': lat, 'lng': lng}}
+        return self._route(origin, {**poi, 'label': CATEGORIES.get(poi['category'], poi['category'])}, mode)
+
+    def point_to_center(self, lat: float, lng: float, mode: str) -> dict:
+        center = nearest_center((lat, lng))
+        if center is None:
+            raise RouteUnavailable('Vị trí này nằm xa các trung tâm thành phố đã biết.')
+        origin = {'id': 0, 'name': 'Vị trí căn trên tin đăng', 'location': {'lat': lat, 'lng': lng}}
+        poi = {'id': 0, 'category': 'center', 'name': center[0], 'lat': center[1], 'lng': center[2], 'label': 'Trung tâm'}
+        return self._route(origin, poi, mode)
+
     def _route(self, project: dict, poi: dict, mode: str) -> dict:
         a = (project['location']['lat'], project['location']['lng'])
         b = (poi['lat'], poi['lng'])

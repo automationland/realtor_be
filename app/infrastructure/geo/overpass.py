@@ -1,10 +1,11 @@
 import json
 import logging
 import time
-import urllib.parse
-import urllib.request
+
+import httpx
 
 from app.domain.housing.poi import Poi, overpass_query, parse_overpass
+from app.infrastructure.geo.wikidata_images import enrich_poi_images
 
 log = logging.getLogger(__name__)
 
@@ -33,13 +34,12 @@ class OverpassClient:
         self.backoff = backoff
 
     def _post(self, url: str, query: str) -> dict:
-        body = urllib.parse.urlencode({'data': query}).encode()
-        req = urllib.request.Request(url, data=body, headers={'User-Agent': _UA, 'Accept': 'application/json'})
-        with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            raw = r.read()
-        if not raw.lstrip().startswith(b'{'):
+        with httpx.Client(timeout=self.timeout, headers={'User-Agent': _UA, 'Accept': 'application/json'}) as client:
+            response = client.post(url, data={'data': query})
+        response.raise_for_status()
+        if not response.content.lstrip().startswith(b'{'):
             raise OverpassError('non-JSON response')
-        return json.loads(raw)
+        return json.loads(response.content)
 
     def around(self, lat: float, lng: float, radius_m: int) -> list[Poi]:
         query = overpass_query(lat, lng, radius_m)
@@ -47,7 +47,7 @@ class OverpassClient:
         for attempt in range(self.retries + 1):
             for url in self.mirrors:
                 try:
-                    return parse_overpass(self._post(url, query))
+                    return enrich_poi_images(parse_overpass(self._post(url, query)))
                 except Exception as e:
                     last = e
                     log.info('overpass %s failed: %s', url, e)

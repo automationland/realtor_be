@@ -5,6 +5,12 @@ import httpx
 from app.infrastructure.config import get_settings
 
 
+def _result_precision(result: dict) -> str:
+    raw_types = result.get('types')
+    types = {str(item).casefold() for item in raw_types} if isinstance(raw_types, list) else set()
+    return 'address' if types & {'house_number', 'building'} else 'approximate'
+
+
 class GoongGeocoder:
     endpoint = 'https://rsapi.goong.io/geocode'
 
@@ -27,7 +33,7 @@ class GoongGeocoder:
         return {
             'lat': float(loc['lat']),
             'lon': float(loc['lng']),
-            'precision': 'approximate',
+            'precision': _result_precision(top),
             'display_name': str(top.get('formatted_address') or '')[:300],
         }
 
@@ -41,6 +47,6 @@ def default_geocoder():
     g = goong_geocoder()
     if g is not None:
         return g, 'goong'
-    from app.infrastructure.geo.photon import photon_geocoder
+    from app.infrastructure.geo.nominatim import nominatim_geocoder
 
-    return photon_geocoder, 'photon'
+    return nominatim_geocoder, 'nominatim'

@@ -203,6 +203,7 @@ class NearbyPoi(BaseModel):
     lat: float
     lng: float
     distance_m: int
+    image_url: str | None = None
 
 
 class NearbyCategory(BaseModel):

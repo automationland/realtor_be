@@ -243,6 +243,80 @@ class KnowledgeIngestJobRow(Base):
     updated_at: Mapped[datetime] = _updated_at()
 
 
+class LearningQuestionRow(Base):
+    """Canonical CCMG question bank; raw source fields are retained for audit."""
+
+    __tablename__ = 'learning_question'
+    __table_args__ = (
+        Index('ix_learning_question_active_dataset', 'is_active', 'dataset_code'),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    dataset_code: Mapped[str] = mapped_column(Text, index=True)
+    question: Mapped[str] = mapped_column(Text)
+    options: Mapped[list] = mapped_column(JSONB)
+    correct_label: Mapped[str | None] = mapped_column(String(8))
+    correct_answer: Mapped[str] = mapped_column(Text)
+    topic_raw: Mapped[str | None] = mapped_column(Text)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    term: Mapped[str | None] = mapped_column(Text)
+    term_content: Mapped[str | None] = mapped_column(Text)
+    reference: Mapped[str | None] = mapped_column(Text)
+    duplicate_group: Mapped[str] = mapped_column(String(64), index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default='false', nullable=False, index=True)
+    quality_flags: Mapped[list] = mapped_column(JSONB, server_default='[]', nullable=False)
+    source_file: Mapped[str] = mapped_column(Text)
+    source_snapshot: Mapped[str] = mapped_column(Text, server_default='2026-11-24', nullable=False)
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class LearningLawChunkRow(Base):
+    """Versioned source text used for law citations and future retrieval."""
+
+    __tablename__ = 'learning_law_chunk'
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    content: Mapped[str] = mapped_column(Text)
+    law_id: Mapped[str | None] = mapped_column(Text, index=True)
+    law_no: Mapped[str | None] = mapped_column(Text)
+    law_title: Mapped[str | None] = mapped_column(Text)
+    effective_date: Mapped[str | None] = mapped_column(Text)
+    expiry_date: Mapped[str | None] = mapped_column(Text)
+    article_no: Mapped[int | None] = mapped_column(Integer)
+    exact_citation: Mapped[str | None] = mapped_column(Text)
+    chunk_type: Mapped[str | None] = mapped_column(Text)
+    metadata_json: Mapped[dict] = mapped_column(JSONB, server_default='{}', nullable=False)
+    source_file: Mapped[str] = mapped_column(Text)
+    source_snapshot: Mapped[str] = mapped_column(Text, server_default='2026-11-24', nullable=False)
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class LearningSessionRow(Base):
+    __tablename__ = 'learning_session'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    mode: Mapped[str] = mapped_column(Text, server_default='practice', nullable=False)
+    status: Mapped[str] = mapped_column(Text, server_default='active', nullable=False, index=True)
+    question_ids: Mapped[list] = mapped_column(JSONB)
+    cursor: Mapped[int] = mapped_column(Integer, server_default='0', nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LearningAttemptRow(Base):
+    __tablename__ = 'learning_attempt'
+    __table_args__ = (
+        Index('ix_learning_attempt_session', 'session_id', 'created_at'),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey('learning_session.id', ondelete='CASCADE'), index=True)
+    question_id: Mapped[str] = mapped_column(ForeignKey('learning_question.id'), index=True)
+    selected_label: Mapped[str] = mapped_column(String(8))
+    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+
+
 class FaqRow(Base):
     __tablename__ = 'faq'
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

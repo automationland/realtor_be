@@ -4,12 +4,14 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.application.housing.inventory_search import SearchService
-from app.application.housing.nearby import NearbyService
+from app.application.housing.nearby import NearbyService, NearbyUnavailable
 from app.application.housing.routes import RouteService, RouteUnavailable
 from app.domain.entities import UnitFilter
 from app.domain.enums import CATEGORY_TYPES, DIRECTIONS, Category, UnitStatus
 from app.infrastructure.config import get_settings
 from app.infrastructure.db.repositories import SqlUnitOfWork
+from app.infrastructure.geo.overpass import OverpassClient
+from app.infrastructure.geo.nominatim import nominatim_poi_source
 from app.infrastructure.geo.routing import default_router
 from app.interfaces.api.public import schemas
 
@@ -132,6 +134,30 @@ def project_nearby(
     return r
 
 
+@router.get('/nearby', response_model=schemas.NearbyResponse)
+def point_nearby(
+    nearby: Annotated[NearbyService, Depends(get_nearby)],
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lng: Annotated[float, Query(ge=-180, le=180)],
+    radius_m: Annotated[int, Query(ge=200, le=5000)] = 3000,
+    per_category: Annotated[int, Query(ge=1, le=10)] = 3,
+):
+    try:
+        return nearby.for_point(
+            lat,
+            lng,
+            source=OverpassClient(timeout=10, retries=0, backoff=0),
+            fallback_source=nominatim_poi_source,
+            radius_m=radius_m,
+            per_category=per_category,
+        )
+    except NearbyUnavailable as exc:
+        raise HTTPException(
+            502,
+            detail={'code': 'nearby_unavailable', 'message': str(exc)},
+        ) from exc
+
+
 @lru_cache
 def get_routes() -> RouteService:
     s = get_settings()
@@ -160,6 +186,26 @@ def project_route(
         raise HTTPException(
             404, detail={'code': 'not_found', 'message': 'Không có dự án/tiện ích này hoặc dự án chưa có tọa độ'}
         )
+    return r
+
+
+@router.get('/nearby/route', response_model=schemas.RouteResponse)
+def point_route(
+    routes: Annotated[RouteService, Depends(get_routes)],
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lng: Annotated[float, Query(ge=-180, le=180)],
+    poi_id: int | None = None,
+    to: Literal['center'] | None = None,
+    mode: Literal['drive', 'walk'] = 'drive',
+):
+    if poi_id is None and to is None:
+        raise HTTPException(422, detail={'code': 'missing_target', 'message': 'Cần poi_id hoặc to=center'})
+    try:
+        r = routes.point_to_center(lat, lng, mode) if to else routes.point_to_poi(lat, lng, poi_id, mode)
+    except RouteUnavailable as e:
+        raise HTTPException(503, detail={'code': 'route_unavailable', 'message': str(e)}) from e
+    if r is None:
+        raise HTTPException(404, detail={'code': 'not_found', 'message': 'Không tìm thấy tiện ích này'})
     return r
 
 

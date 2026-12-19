@@ -142,6 +142,54 @@ class SqlWebListingRepository:
         ]
         return items, total
 
+    def random_candidates_for_area(self, terms: list[str], limit: int) -> list[dict]:
+        """Sample fresh, photo-backed listings whose saved text mentions the area."""
+        terms = list(dict.fromkeys(term.strip() for term in terms if len(term.strip()) >= 3))
+        if not terms or limit < 1:
+            return []
+        columns = (WebListingRow.query, WebListingRow.address, WebListingRow.title, WebListingRow.snippet)
+        match = []
+        for term in terms:
+            escaped = term.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+            match.extend(column.ilike(f'%{escaped}%', escape='\\') for column in columns)
+        rows = self.s.execute(
+            select(
+                WebListingRow,
+                func.ST_Y(WebListingRow.location),
+                func.ST_X(WebListingRow.location),
+            )
+            .where(
+                WebListingRow.kind == 'listing',
+                WebListingRow.status.not_in(('stale', 'rejected')),
+                WebListingRow.expires_at > func.now(),
+                func.cardinality(WebListingRow.image_urls) > 0,
+                or_(*match),
+            )
+            .order_by(func.random())
+            .limit(min(limit, 250))
+        ).all()
+        return [
+            {
+                'id': row.id,
+                'title': row.title,
+                'url': row.url,
+                'domain': row.domain,
+                'snippet': row.snippet or '',
+                'image_urls': row.image_urls or [],
+                'price_vnd': row.price_vnd,
+                'price_text': row.price_text,
+                'area_m2': _f(row.area_m2),
+                'bedrooms': row.bedrooms,
+                'category': row.category,
+                'address': row.address,
+                'location': {'lat': float(lat), 'lng': float(lng), 'source': row.location_source}
+                if lat is not None and lng is not None
+                else None,
+                'fetched_at': row.fetched_at,
+            }
+            for row, lat, lng in rows
+        ]
+
     def project_location(self, project_id: int) -> tuple[float, float] | None:
         row = self.s.execute(
             select(func.ST_Y(ProjectRow.location), func.ST_X(ProjectRow.location)).where(

@@ -112,6 +112,7 @@ class SqlPoiRepository:
         ranked = (
             select(
                 PoiRow.id,
+                PoiRow.source_ref,
                 PoiRow.category,
                 PoiRow.name,
                 PoiRow.address,
@@ -129,6 +130,7 @@ class SqlPoiRepository:
         return [
             {
                 'id': r.id,
+                'source_ref': r.source_ref,
                 'category': r.category,
                 'name': r.name,
                 'address': r.address,

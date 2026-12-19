@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     qdrant_url: str = 'http://localhost:6335'
     qdrant_api_key: str = ''
     qdrant_faq_collection: str = 'realtor_faq_v1'
+    qdrant_learning_questions_collection: str = 'realtor_ccmg_questions_v1'
+    qdrant_learning_laws_collection: str = 'realtor_ccmg_laws_v1'
     embedding_model: str = 'AITeamVN/Vietnamese_Embedding'
     embedding_model_revision: str = 'dea33aa1ab339f38d66ae0a40e6c40e0a9249568'
     embedding_device: str = 'cpu'
@@ -29,7 +31,7 @@ class Settings(BaseSettings):
     auth_disabled: bool = False
     property_qdrant_collection: str = 'real_estate_ai'
     tavily_api_key: str = ''
-    web_search_providers: str = 'gemini,tavily'
+    web_search_providers: str = 'tavily'
     goong_api_key: str = ''
     cors_origins: str = ''
     web_search_ttl_days: int = 7
@@ -45,6 +47,7 @@ class Settings(BaseSettings):
     nearby_scan_max_projects: int = 0
     nearby_scan_pause_s: float = 5.0
     route_cache_days: int = 30
+    faq_draft_preview: bool = False
 
 
 @lru_cache
