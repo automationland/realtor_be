@@ -36,6 +36,17 @@ class UnitDraft:
     doc_link: str | None = None
     source_ref: str | None = None
     source_recorded_at: datetime | None = None
+    loan_price: int | None = None
+    tttd_price: int | None = None
+    fund_flags: dict[str, str] = field(default_factory=dict)
+    source_last_seen_at: datetime | None = None
+    drive_folder_id: str | None = None
+    project_drive_id: str | None = None
+    drive_file_id: str | None = None
+    source_drive_id: str | None = None
+    drive_status: str | None = None
+    listed_on: list[str] = field(default_factory=list)
+    is_public: bool = True
 
 
 @dataclass
@@ -50,6 +61,7 @@ class ImportReport:
     price_flags: dict[str, int] = field(default_factory=dict)
     unit_types_other: list[tuple[str, int]] = field(default_factory=list)
     similar_project_names: list[tuple[str, str, float]] = field(default_factory=list)
+    hidden_missing: int = 0
 
 
 @dataclass
@@ -66,6 +78,8 @@ class UnitFilter:
     sort: str = 'price'
     limit: int = 20
     offset: int = 0
+    # Only units whose info poster was picked from Drive (sync-unit-posters).
+    with_poster: bool = False
 
 
 @dataclass
@@ -94,6 +108,7 @@ class WebHit:
     fetched_at: datetime | None = None
     verified: bool = False
     images: list[str] = field(default_factory=list)
+    raw_content: str = ''
 
 
 @dataclass

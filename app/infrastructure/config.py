@@ -12,10 +12,14 @@ class Settings(BaseSettings):
     media_dir: str = '/data/media'
     google_sa_file: str = '/run/secrets/drive-sa.json'
     gemini_api_key: str = ''
+    # Second key, used when the first one is out of quota.
+    gemini_api_key_1: str = ''
     gemini_model: str = 'gemini-3.8-flash'
     qdrant_url: str = 'http://localhost:6335'
     qdrant_api_key: str = ''
     qdrant_faq_collection: str = 'realtor_faq_v1'
+    qdrant_learning_questions_collection: str = 'realtor_ccmg_questions_v1'
+    qdrant_learning_laws_collection: str = 'realtor_ccmg_laws_v1'
     embedding_model: str = 'AITeamVN/Vietnamese_Embedding'
     embedding_model_revision: str = 'dea33aa1ab339f38d66ae0a40e6c40e0a9249568'
     embedding_device: str = 'cpu'
@@ -29,7 +33,7 @@ class Settings(BaseSettings):
     auth_disabled: bool = False
     property_qdrant_collection: str = 'real_estate_ai'
     tavily_api_key: str = ''
-    web_search_providers: str = 'gemini,tavily'
+    web_search_providers: str = 'tavily'
     goong_api_key: str = ''
     cors_origins: str = ''
     web_search_ttl_days: int = 7
@@ -45,6 +49,12 @@ class Settings(BaseSettings):
     nearby_scan_max_projects: int = 0
     nearby_scan_pause_s: float = 5.0
     route_cache_days: int = 30
+    faq_draft_preview: bool = False
+    # Small vision model for the yes/no "is this the unit's info poster" check in sync-unit-posters.
+    poster_check_model: str = 'gemini-3.5-flash-lite'
+    address_reader_model: str = 'gemini-3.5-flash-lite'
+    # Tried in order when the main model is busy or out of free-tier quota (comma separated).
+    address_reader_fallbacks: str = 'gemini-flash-lite-latest,gemini-3.1-flash-lite-preview'
 
 
 @lru_cache

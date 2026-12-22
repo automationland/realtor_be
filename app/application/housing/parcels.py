@@ -72,3 +72,11 @@ def attach(uow_factory, listing: dict, parcel: Parcel, source_image: str | None,
 def map_parcels(uow_factory, bbox) -> dict:
     with uow_factory() as uow:
         return {'type': 'FeatureCollection', 'features': uow.parcels.features(bbox)}
+
+
+def parcels_by_url(uow_factory, urls: list[str]) -> dict[str, dict]:
+    """Parcel features already drawn for these listing URLs, keyed by URL."""
+    if not urls:
+        return {}
+    with uow_factory() as uow:
+        return {f['properties']['url']: f for f in uow.parcels.features(None, urls=urls)}

@@ -10,6 +10,7 @@ from app.interfaces.api.admin.data_management import router as data_management_r
 from app.interfaces.api.public.listings import router as listings_router
 from app.interfaces.api.admin.existing_operations import router as admin_router
 from app.interfaces.api.public.schedule import router as schedule_router
+from app.interfaces.api.learning.routes import router as learning_router
 from app.infrastructure.config import get_settings
 
 router = APIRouter(tags=['existing-api'])
@@ -30,6 +31,7 @@ router.include_router(chat_router)
 router.include_router(listings_router)
 router.include_router(admin_router)
 router.include_router(schedule_router)
+router.include_router(learning_router)
 router.include_router(data_management_router, dependencies=[Depends(_require_admin_upload_key)])
 
 

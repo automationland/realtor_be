@@ -58,6 +58,7 @@ class Source(StrEnum):
     VREB = 'VREB'
     HISALE = 'HiSale'
     SALEPRO = 'SalePro'
+    VHUB = 'VHub'
     OWNER = 'Chủ nhà'
     OTHER = 'Khác'
 

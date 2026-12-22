@@ -1,4 +1,4 @@
-from app.domain.housing.poi import category_of, overpass_query, parse_overpass
+from app.domain.housing.poi import category_of, overpass_query, parse_overpass, poi_image_url, poi_wikidata_id
 
 
 def test_category_mapping():
@@ -37,3 +37,44 @@ def test_dental_tagged_as_hospital_becomes_clinic():
     tags = {'amenity': 'hospital', 'name': 'Nha Khoa X'}
     data = {'elements': [{'type': 'node', 'id': 9, 'lat': 1, 'lon': 2, 'tags': tags}]}
     assert parse_overpass(data)[0].category == 'clinic'
+
+
+def test_poi_image_uses_only_a_place_attached_image_or_commons_file():
+    assert poi_image_url({'wikimedia_commons': 'File:School building.jpg'}) == (
+        'https://commons.wikimedia.org/wiki/Special:FilePath/School%20building.jpg'
+    )
+    assert poi_image_url({'image': 'https://photos.example.vn/place.jpg'}) == 'https://photos.example.vn/place.jpg'
+    assert poi_image_url({'image': 'http://photos.example.vn/place.jpg'}) is None
+    assert poi_image_url({'image': 'https://user:pass@example.vn/place.jpg'}) is None
+    assert poi_image_url({'wikipedia': 'vi:School'}) is None
+
+
+def test_overpass_photo_is_taken_from_same_place_tags():
+    data = {
+        'elements': [
+            {
+                'type': 'node',
+                'id': 11,
+                'lat': 10.8,
+                'lon': 106.8,
+                'tags': {'amenity': 'school', 'name': 'Trường A', 'wikimedia_commons': 'File:School.jpg'},
+            }
+        ]
+    }
+    assert parse_overpass(data)[0].image_url.endswith('/School.jpg')
+
+
+def test_overpass_keeps_only_well_formed_wikidata_id_for_exact_poi():
+    data = {
+        'elements': [
+            {
+                'type': 'node',
+                'id': 12,
+                'lat': 10.8,
+                'lon': 106.8,
+                'tags': {'amenity': 'school', 'name': 'Trường B', 'wikidata': 'Q123'},
+            }
+        ]
+    }
+    assert parse_overpass(data)[0].wikidata_id == 'Q123'
+    assert poi_wikidata_id({'wikidata': 'Q123;Q456'}) is None

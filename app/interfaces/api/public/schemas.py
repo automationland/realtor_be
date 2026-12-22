@@ -37,6 +37,11 @@ class Unit(BaseModel):
     policy: str | None
     doc_link: str | None
     source: str
+    # The unit's info poster (code, prices, layout) from its Drive folder, served by /api/v1/media.
+    poster_url: str | None = None
+    # Fit to the search, on the same 0-100 scale as web listings (only set by /search).
+    match_score: int | None = None
+    match_reasons: list[str] = []
     updated_at: datetime
 
 
@@ -203,6 +208,7 @@ class NearbyPoi(BaseModel):
     lat: float
     lng: float
     distance_m: int
+    image_url: str | None = None
 
 
 class NearbyCategory(BaseModel):
@@ -249,3 +255,17 @@ class RouteResponse(BaseModel):
     cached: bool
     path: list[list[float]]
     note: str
+
+
+class StreetArea(BaseModel):
+    lat: float
+    lon: float
+    radius_m: int
+    length_m: int
+    path: list[list[list[float]]]
+
+
+class StreetAreaResponse(BaseModel):
+    street: str | None
+    area: StreetArea | None
+    retry: bool = False

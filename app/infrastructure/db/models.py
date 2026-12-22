@@ -103,6 +103,22 @@ class UnitRow(Base):
     source_recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_public: Mapped[bool] = mapped_column(Boolean, server_default='true')
     internal_note: Mapped[str | None] = mapped_column(Text)
+    # From the inventory sheet: loan and "TTTĐ" prices, each platform's fund columns
+    # ({"SalePro - Quỹ chéo": "x"}), when the platform last listed the unit, and Drive folder ids.
+    loan_price: Mapped[int | None] = mapped_column(Money)
+    tttd_price: Mapped[int | None] = mapped_column(Money)
+    fund_flags: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    source_last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    drive_folder_id: Mapped[str | None] = mapped_column(Text, index=True)
+    project_drive_id: Mapped[str | None] = mapped_column(Text)
+    # "File nội bộ": the unit's main internal file, usually its info poster (unit code, prices, layout).
+    drive_file_id: Mapped[str | None] = mapped_column(Text)
+    # The source price-table link when it is a Drive folder (the platform's own photo folder).
+    source_drive_id: Mapped[str | None] = mapped_column(Text)
+    # The sheet's "Tình trạng link/file Drive" ("Có thư mục; SUCCESS" = photos synced).
+    drive_status: Mapped[str | None] = mapped_column(Text)
+    # Every platform the sheet lists this unit on; ``source`` is the newest row's platform.
+    listed_on: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default='{}')
     updated_at: Mapped[datetime] = _updated_at()
 
 
@@ -241,6 +257,76 @@ class KnowledgeIngestJobRow(Base):
     last_error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
+
+
+class LearningQuestionRow(Base):
+    """Canonical CCMG question bank; raw source fields are retained for audit."""
+
+    __tablename__ = 'learning_question'
+    __table_args__ = (Index('ix_learning_question_active_dataset', 'is_active', 'dataset_code'),)
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    dataset_code: Mapped[str] = mapped_column(Text, index=True)
+    question: Mapped[str] = mapped_column(Text)
+    options: Mapped[list] = mapped_column(JSONB)
+    correct_label: Mapped[str | None] = mapped_column(String(8))
+    correct_answer: Mapped[str] = mapped_column(Text)
+    topic_raw: Mapped[str | None] = mapped_column(Text)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    term: Mapped[str | None] = mapped_column(Text)
+    term_content: Mapped[str | None] = mapped_column(Text)
+    reference: Mapped[str | None] = mapped_column(Text)
+    duplicate_group: Mapped[str] = mapped_column(String(64), index=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default='false', nullable=False, index=True)
+    quality_flags: Mapped[list] = mapped_column(JSONB, server_default='[]', nullable=False)
+    source_file: Mapped[str] = mapped_column(Text)
+    source_snapshot: Mapped[str] = mapped_column(Text, server_default='2026-11-24', nullable=False)
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class LearningLawChunkRow(Base):
+    """Versioned source text used for law citations and future retrieval."""
+
+    __tablename__ = 'learning_law_chunk'
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    content: Mapped[str] = mapped_column(Text)
+    law_id: Mapped[str | None] = mapped_column(Text, index=True)
+    law_no: Mapped[str | None] = mapped_column(Text)
+    law_title: Mapped[str | None] = mapped_column(Text)
+    effective_date: Mapped[str | None] = mapped_column(Text)
+    expiry_date: Mapped[str | None] = mapped_column(Text)
+    article_no: Mapped[int | None] = mapped_column(Integer)
+    exact_citation: Mapped[str | None] = mapped_column(Text)
+    chunk_type: Mapped[str | None] = mapped_column(Text)
+    metadata_json: Mapped[dict] = mapped_column(JSONB, server_default='{}', nullable=False)
+    source_file: Mapped[str] = mapped_column(Text)
+    source_snapshot: Mapped[str] = mapped_column(Text, server_default='2026-11-24', nullable=False)
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class LearningSessionRow(Base):
+    __tablename__ = 'learning_session'
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    mode: Mapped[str] = mapped_column(Text, server_default='practice', nullable=False)
+    status: Mapped[str] = mapped_column(Text, server_default='active', nullable=False, index=True)
+    question_ids: Mapped[list] = mapped_column(JSONB)
+    cursor: Mapped[int] = mapped_column(Integer, server_default='0', nullable=False)
+    created_at: Mapped[datetime] = _created_at()
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LearningAttemptRow(Base):
+    __tablename__ = 'learning_attempt'
+    __table_args__ = (Index('ix_learning_attempt_session', 'session_id', 'created_at'),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(ForeignKey('learning_session.id', ondelete='CASCADE'), index=True)
+    question_id: Mapped[str] = mapped_column(ForeignKey('learning_question.id'), index=True)
+    selected_label: Mapped[str] = mapped_column(String(8))
+    is_correct: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    created_at: Mapped[datetime] = _created_at()
 
 
 class FaqRow(Base):

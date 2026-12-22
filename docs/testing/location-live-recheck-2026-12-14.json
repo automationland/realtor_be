@@ -1,0 +1,348 @@
+{
+  "cases": [
+    {
+      "level": "district",
+      "query": "Tìm nhà tại huyện Đức Trọng, tỉnh Lâm Đồng",
+      "status": 200,
+      "duration_s": 15.14,
+      "response": {
+        "query": "Tìm nhà tại huyện Đức Trọng, tỉnh Lâm Đồng",
+        "source": "tavily",
+        "fallback_status": "pending",
+        "fallback_message": "Dữ liệu căn nội bộ công ty đang pending, chưa được dùng làm fallback.",
+        "total_found": 3,
+        "fetched_at": "2026-12-14T08:14:19.518018Z",
+        "results": [
+          {
+            "id": "web-1",
+            "title": "Bán đất có nhà đẹp mặt tiền tại số 2 Nguyễn Thái Bình. 7,3 tỷ, 313 m2! Dòng tiền 5tr/th",
+            "url": "https://batdongsan.com.vn/ban-dat-xa-duc-trong-tinh-lam-dong/ban-at-ep-mat-tien-tai-so-2-nguyen-thai-binh-10-5-ty-313-m2-hang-hiem-pr45972135",
+            "snippet": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 4 7,2 tỷ · 313 m² · 23 tr/m² X. Đức Trọng (H. Đức Trọng cũ) Đăng 26/10/2026",
+            "source_domain": "batdongsan.com.vn",
+            "search_rank": 3,
+            "price_text": "7–10 tỷ",
+            "price_vnd": null,
+            "bedrooms": null,
+            "bathrooms": null,
+            "area_sqm": null,
+            "property_type": null,
+            "address": null,
+            "criteria_match": "matched",
+            "images": [
+              "https://file4.batdongsan.com.vn/2026/06/28/20260628132415-4f3d_wm.jpg"
+            ],
+            "coordinates": null,
+            "location_evidence": {
+              "requested_area": "huyện Đức Trọng, tỉnh Lâm Đồng",
+              "matched_parts": [
+                "duc trong",
+                "lam dong"
+              ],
+              "source_field": "listing_text",
+              "evidence_text": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 4 7,2 tỷ · 313 m² · 23 tr/m² X. Đức Trọng (H. Đức Trọng cũ) Đăng 26/10/2026",
+              "source_url": "https://batdongsan.com.vn/ban-dat-xa-duc-trong-tinh-lam-dong/ban-at-ep-mat-tien-tai-so-2-nguyen-thai-binh-10-5-ty-313-m2-hang-hiem-pr45972135"
+            }
+          },
+          {
+            "id": "web-2",
+            "title": "Bán nhà mặt tiền Thống Nhất, Đức Trọng",
+            "url": "https://batdongsan.com.vn/ban-nha-mat-pho-duong-thong-nhat-xa-duc-trong-tinh-lam-dong/ban-tien-uc-trong-pr46461976",
+            "snippet": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 6 8,6 tỷ · 168 m² · 51,19 tr/m² · 3 · 2 X. Đức Trọng (H. Đức Trọng cũ) ‎Đinh Thị Lệ Giang Đăng 2 tuần trước",
+            "source_domain": "batdongsan.com.vn",
+            "search_rank": 5,
+            "price_text": "7–10 tỷ",
+            "price_vnd": null,
+            "bedrooms": null,
+            "bathrooms": null,
+            "area_sqm": null,
+            "property_type": null,
+            "address": null,
+            "criteria_match": "matched",
+            "images": [
+              "https://file4.batdongsan.com.vn/2026/10/24/20261024125234-c6d0_wm.jpg"
+            ],
+            "coordinates": null,
+            "location_evidence": {
+              "requested_area": "huyện Đức Trọng, tỉnh Lâm Đồng",
+              "matched_parts": [
+                "duc trong",
+                "lam dong"
+              ],
+              "source_field": "listing_text",
+              "evidence_text": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 6 8,6 tỷ · 168 m² · 51,19 tr/m² · 3 · 2 X. Đức Trọng (H. Đức Trọng cũ) ‎Đinh Thị Lệ Giang Đăng 2 tuần trước",
+              "source_url": "https://batdongsan.com.vn/ban-nha-mat-pho-duong-thong-nhat-xa-duc-trong-tinh-lam-dong/ban-tien-uc-trong-pr46461976"
+            }
+          },
+          {
+            "id": "web-3",
+            "title": "Bán nhà riêng tại Trần Hưng Đạo, 9 tỷ VND, 118 m2, 2PN, 2WC, pháp lý đầy đủ",
+            "url": "https://batdongsan.com.vn/ban-nha-rieng-duong-tran-hung-dao-xa-duc-trong-tinh-lam-dong/ban-tai-ao-9-ty-vnd-118-m2-4pn-4wc-phap-ly-ay-u-pr46214468",
+            "snippet": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 4 9 tỷ · 118 m² · 76,27 tr/m² · 2 · 2 X. Đức Trọng (H. Đức Trọng cũ) Đăng 25/08/2026",
+            "source_domain": "batdongsan.com.vn",
+            "search_rank": 9,
+            "price_text": "7–10 tỷ",
+            "price_vnd": null,
+            "bedrooms": 2,
+            "bathrooms": null,
+            "area_sqm": null,
+            "property_type": null,
+            "address": null,
+            "criteria_match": "matched",
+            "images": [
+              "https://file4.batdongsan.com.vn/2026/08/22/20260822120222-aba0_wm.jpg"
+            ],
+            "coordinates": null,
+            "location_evidence": {
+              "requested_area": "huyện Đức Trọng, tỉnh Lâm Đồng",
+              "matched_parts": [
+                "duc trong",
+                "lam dong"
+              ],
+              "source_field": "listing_text",
+              "evidence_text": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 4 9 tỷ · 118 m² · 76,27 tr/m² · 2 · 2 X. Đức Trọng (H. Đức Trọng cũ) Đăng 25/08/2026",
+              "source_url": "https://batdongsan.com.vn/ban-nha-rieng-duong-tran-hung-dao-xa-duc-trong-tinh-lam-dong/ban-tai-ao-9-ty-vnd-118-m2-4pn-4wc-phap-ly-ay-u-pr46214468"
+            }
+          }
+        ],
+        "retrieval": {
+          "requested_area": "huyện Đức Trọng, tỉnh Lâm Đồng",
+          "provider_query": "Bán nhà riêng huyện Đức Trọng, tỉnh Lâm Đồng",
+          "candidate_count": 3,
+          "raw_count": 9,
+          "returned_count": 3,
+          "excluded_counts": {
+            "location_unconfirmed": 0,
+            "criteria_mismatch": 0,
+            "missing_photos": 0
+          },
+          "attempted_queries": [
+            "Bán nhà riêng huyện Đức Trọng, tỉnh Lâm Đồng"
+          ],
+          "retrieval_errors": [],
+          "requested_property_type": "house",
+          "criteria": {
+            "price_ceiling_vnd": null,
+            "price_ceiling_strict": false,
+            "price_target_vnd": null,
+            "price_min_vnd": null,
+            "price_max_vnd": null,
+            "bedrooms": null
+          }
+        }
+      }
+    },
+    {
+      "level": "commune",
+      "query": "Tìm nhà tại xã Đức Trọng, tỉnh Lâm Đồng",
+      "status": 200,
+      "duration_s": 11.78,
+      "response": {
+        "query": "Tìm nhà tại xã Đức Trọng, tỉnh Lâm Đồng",
+        "source": "tavily",
+        "fallback_status": "pending",
+        "fallback_message": "Dữ liệu căn nội bộ công ty đang pending, chưa được dùng làm fallback.",
+        "total_found": 3,
+        "fetched_at": "2026-12-14T08:14:16.156344Z",
+        "results": [
+          {
+            "id": "web-1",
+            "title": "Bán đất có nhà đẹp mặt tiền tại số 2 Nguyễn Thái Bình. 7,3 tỷ, 313 m2! Dòng tiền 5tr/th",
+            "url": "https://batdongsan.com.vn/ban-dat-xa-duc-trong-tinh-lam-dong/ban-at-ep-mat-tien-tai-so-2-nguyen-thai-binh-10-5-ty-313-m2-hang-hiem-pr45972135",
+            "snippet": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 4 7,2 tỷ · 313 m² · 23 tr/m² X. Đức Trọng (H. Đức Trọng cũ) Đăng 26/10/2026",
+            "source_domain": "batdongsan.com.vn",
+            "search_rank": 3,
+            "price_text": "7–10 tỷ",
+            "price_vnd": null,
+            "bedrooms": null,
+            "bathrooms": null,
+            "area_sqm": null,
+            "property_type": null,
+            "address": null,
+            "criteria_match": "matched",
+            "images": [
+              "https://file4.batdongsan.com.vn/2026/06/28/20260628132415-4f3d_wm.jpg"
+            ],
+            "coordinates": null,
+            "location_evidence": {
+              "requested_area": "xã Đức Trọng, tỉnh Lâm Đồng",
+              "matched_parts": [
+                "duc trong",
+                "lam dong"
+              ],
+              "source_field": "listing_text",
+              "evidence_text": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 4 7,2 tỷ · 313 m² · 23 tr/m² X. Đức Trọng (H. Đức Trọng cũ) Đăng 26/10/2026",
+              "source_url": "https://batdongsan.com.vn/ban-dat-xa-duc-trong-tinh-lam-dong/ban-at-ep-mat-tien-tai-so-2-nguyen-thai-binh-10-5-ty-313-m2-hang-hiem-pr45972135"
+            }
+          },
+          {
+            "id": "web-2",
+            "title": "Bán nhà mặt tiền Thống Nhất, Đức Trọng",
+            "url": "https://batdongsan.com.vn/ban-nha-mat-pho-duong-thong-nhat-xa-duc-trong-tinh-lam-dong/ban-tien-uc-trong-pr46461976",
+            "snippet": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 6 8,6 tỷ · 168 m² · 51,19 tr/m² · 3 · 2 X. Đức Trọng (H. Đức Trọng cũ) ‎Đinh Thị Lệ Giang Đăng 2 tuần trước",
+            "source_domain": "batdongsan.com.vn",
+            "search_rank": 5,
+            "price_text": "7–10 tỷ",
+            "price_vnd": null,
+            "bedrooms": null,
+            "bathrooms": null,
+            "area_sqm": null,
+            "property_type": null,
+            "address": null,
+            "criteria_match": "matched",
+            "images": [
+              "https://file4.batdongsan.com.vn/2026/10/24/20261024125234-c6d0_wm.jpg"
+            ],
+            "coordinates": null,
+            "location_evidence": {
+              "requested_area": "xã Đức Trọng, tỉnh Lâm Đồng",
+              "matched_parts": [
+                "duc trong",
+                "lam dong"
+              ],
+              "source_field": "listing_text",
+              "evidence_text": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 6 8,6 tỷ · 168 m² · 51,19 tr/m² · 3 · 2 X. Đức Trọng (H. Đức Trọng cũ) ‎Đinh Thị Lệ Giang Đăng 2 tuần trước",
+              "source_url": "https://batdongsan.com.vn/ban-nha-mat-pho-duong-thong-nhat-xa-duc-trong-tinh-lam-dong/ban-tien-uc-trong-pr46461976"
+            }
+          },
+          {
+            "id": "web-3",
+            "title": "Bán nhà riêng tại Trần Hưng Đạo, 9 tỷ VND, 118 m2, 2PN, 2WC, pháp lý đầy đủ",
+            "url": "https://batdongsan.com.vn/ban-nha-rieng-duong-tran-hung-dao-xa-duc-trong-tinh-lam-dong/ban-tai-ao-9-ty-vnd-118-m2-4pn-4wc-phap-ly-ay-u-pr46214468",
+            "snippet": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 4 9 tỷ · 118 m² · 76,27 tr/m² · 2 · 2 X. Đức Trọng (H. Đức Trọng cũ) Đăng 25/08/2026",
+            "source_domain": "batdongsan.com.vn",
+            "search_rank": 9,
+            "price_text": "7–10 tỷ",
+            "price_vnd": null,
+            "bedrooms": 2,
+            "bathrooms": null,
+            "area_sqm": null,
+            "property_type": null,
+            "address": null,
+            "criteria_match": "matched",
+            "images": [
+              "https://file4.batdongsan.com.vn/2026/08/22/20260822120222-aba0_wm.jpg"
+            ],
+            "coordinates": null,
+            "location_evidence": {
+              "requested_area": "xã Đức Trọng, tỉnh Lâm Đồng",
+              "matched_parts": [
+                "duc trong",
+                "lam dong"
+              ],
+              "source_field": "listing_text",
+              "evidence_text": "Mua bán nhà đất tại Xã Đức Trọng, Lâm Đồng, giá 7 - 10 tỷ. 4 9 tỷ · 118 m² · 76,27 tr/m² · 2 · 2 X. Đức Trọng (H. Đức Trọng cũ) Đăng 25/08/2026",
+              "source_url": "https://batdongsan.com.vn/ban-nha-rieng-duong-tran-hung-dao-xa-duc-trong-tinh-lam-dong/ban-tai-ao-9-ty-vnd-118-m2-4pn-4wc-phap-ly-ay-u-pr46214468"
+            }
+          }
+        ],
+        "retrieval": {
+          "requested_area": "xã Đức Trọng, tỉnh Lâm Đồng",
+          "provider_query": "Bán nhà riêng xã Đức Trọng, tỉnh Lâm Đồng",
+          "candidate_count": 3,
+          "raw_count": 9,
+          "returned_count": 3,
+          "excluded_counts": {
+            "location_unconfirmed": 0,
+            "criteria_mismatch": 0,
+            "missing_photos": 0
+          },
+          "attempted_queries": [
+            "Bán nhà riêng xã Đức Trọng, tỉnh Lâm Đồng"
+          ],
+          "retrieval_errors": [],
+          "requested_property_type": "house",
+          "criteria": {
+            "price_ceiling_vnd": null,
+            "price_ceiling_strict": false,
+            "price_target_vnd": null,
+            "price_min_vnd": null,
+            "price_max_vnd": null,
+            "bedrooms": null
+          }
+        }
+      }
+    },
+    {
+      "level": "ward",
+      "query": "Tìm nhà tại phường Phương Liệt, Hà Nội",
+      "status": 200,
+      "duration_s": 35.53,
+      "response": {
+        "query": "Tìm nhà tại phường Phương Liệt, Hà Nội",
+        "source": "tavily",
+        "fallback_status": "pending",
+        "fallback_message": "Dữ liệu căn nội bộ công ty đang pending, chưa được dùng làm fallback.",
+        "total_found": 1,
+        "fetched_at": "2026-12-14T08:27:39.024692Z",
+        "results": [
+          {
+            "id": "web-5",
+            "title": "Chính chủ bán nhà Hoàng Văn Thái, 65m, 6 tầng thang máy, giá 22,5 tỷ thương lượng thoải mái ạ",
+            "url": "https://batdongsan.com.vn/ban-nha-rieng-duong-hoang-van-thai-5/chinh-chu-ban-65m-6-tang-thang-may-gia-22-5-ti-thuong-luong-thoai-mai-a-pr46664165",
+            "snippet": "Mua Bán nhà riêng Hà Nội. 11 22,5 tỷ · 65 m² · 346,15 tr/m² · 6 · 5 Q. Thanh Xuân (P. Phương Liệt mới) Nhà riêng tại Số nhà 16, ngõ 69B/39 Hoàng Văn Thái, đường Hoàng Văn Thái, phường Phương Liệt, Hà Nội (quận Thanh Xuân, Hà Nội cũ) với diện tích 65m², thiết kế 6PN + 5WC/PT + bếp, phù hợp cho gia đình lớn hoặc đầu tư. Giá bán 22,5 tỷ VND.Điểm đặc sắc: - Thiết kế hiện đại, không gian rộng rãi, thoáng mát. - Nội thất đầy đủ: Điều hòa, tủ lạnh, giường, và nhiều tiện nghi khác. - Hướng cửa chính và ban công đều hướng Nam, mang lại phong thủy tốt. - Ng... D ‎Dang Tham Đăng hôm qua",
+            "source_domain": "batdongsan.com.vn",
+            "search_rank": 8,
+            "price_text": "22,5 tỷ",
+            "price_vnd": 22500000000,
+            "bedrooms": 6,
+            "bathrooms": null,
+            "area_sqm": null,
+            "property_type": null,
+            "address": "16 ngõ 69B/39 Hoàng Văn Thái, đường Hoàng Văn Thái, phường Phương Liệt, Hà Nội",
+            "criteria_match": "matched",
+            "images": [
+              "https://file4.batdongsan.com.vn/2026/12/10/20261210142443-0722_wm.jpg",
+              "https://file4.batdongsan.com.vn/2026/12/10/20261210142447-da89_wm.jpg",
+              "https://file4.batdongsan.com.vn/2026/12/10/20261210142452-e0c1_wm.jpg",
+              "https://file4.batdongsan.com.vn/2026/12/10/20261210142508-6983_wm.jpg"
+            ],
+            "coordinates": {
+              "lat": 20.9968956,
+              "lon": 105.8248437,
+              "precision": "street",
+              "display_name": "Phố Hoàng Văn Thái, Khương Trung, Phương Liệt, Phường Phương Liệt, Hà Nội, 11412, Việt Nam"
+            },
+            "location_evidence": {
+              "requested_area": "phường Phương Liệt, Hà Nội",
+              "matched_parts": [
+                "phuong liet",
+                "ha noi"
+              ],
+              "source_field": "address",
+              "evidence_text": "16 ngõ 69B/39 Hoàng Văn Thái, đường Hoàng Văn Thái, phường Phương Liệt, Hà Nội",
+              "source_url": "https://batdongsan.com.vn/ban-nha-rieng-duong-hoang-van-thai-5/chinh-chu-ban-65m-6-tang-thang-may-gia-22-5-ti-thuong-luong-thoai-mai-a-pr46664165",
+              "context_source_url": "https://batdongsan.com.vn/ban-nha-rieng-ha-noi"
+            },
+            "context_source_url": "https://batdongsan.com.vn/ban-nha-rieng-ha-noi"
+          }
+        ],
+        "retrieval": {
+          "requested_area": "phường Phương Liệt, Hà Nội",
+          "provider_query": "Bán nhà riêng phường Phương Liệt, Hà Nội",
+          "candidate_count": 6,
+          "raw_count": 10,
+          "returned_count": 1,
+          "excluded_counts": {
+            "location_unconfirmed": 5,
+            "criteria_mismatch": 0,
+            "missing_photos": 0
+          },
+          "attempted_queries": [
+            "Bán nhà riêng phường Phương Liệt, Hà Nội",
+            "Bán nhà riêng Hà Nội"
+          ],
+          "retrieval_errors": [],
+          "requested_property_type": "house",
+          "criteria": {
+            "price_ceiling_vnd": null,
+            "price_ceiling_strict": false,
+            "price_target_vnd": null,
+            "price_min_vnd": null,
+            "price_max_vnd": null,
+            "bedrooms": null
+          }
+        }
+      }
+    }
+  ]
+}

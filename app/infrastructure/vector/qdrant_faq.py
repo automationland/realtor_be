@@ -57,3 +57,23 @@ class QdrantFaqIndex:
             for row, vector in zip(rows, vectors, strict=True)
         ]
         self.client.upsert(collection_name=self.collection, points=points, wait=True)
+
+    def search(self, vector: list[float], project_code: str, limit: int = 8):
+        """Search one project only; PostgreSQL remains the authority for publication state."""
+        query_filter = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key='domain', match=models.MatchValue(value='housing')
+                ),
+                models.FieldCondition(
+                    key='project_code', match=models.MatchValue(value=project_code)
+                ),
+            ]
+        )
+        return self.client.query_points(
+            collection_name=self.collection,
+            query=vector,
+            query_filter=query_filter,
+            limit=limit,
+            with_payload=True,
+        ).points

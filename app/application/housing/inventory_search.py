@@ -93,6 +93,7 @@ class SearchService:
         include_sold: bool = False,
         use_web: bool = True,
         channel: str | None = None,
+        with_poster: bool = False,
     ) -> dict:
         t0 = time.perf_counter()
         pq = parse_query(q, self.project_names())
@@ -116,7 +117,7 @@ class SearchService:
                 )
             else:
                 notes.append(f'Chưa có vị trí dự án ở "{pq.location_text}" nên chưa lọc được khu vực.')
-        f = filter_from_parsed(pq, limit, offset, include_sold)
+        f = replace(filter_from_parsed(pq, limit, offset, include_sold), with_poster=with_poster)
         with self.uow_factory() as uow:
             units, total = uow.listings.find_units(f)
             projects = uow.listings.project_stats(replace(f, limit=limit, offset=0), None, _MAX_PROJECTS)

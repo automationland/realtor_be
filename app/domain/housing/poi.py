@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from urllib.parse import quote, unquote, urlsplit
 
 from app.domain.services.normalize import strip_accents
 
@@ -42,6 +43,33 @@ class Poi:
     lat: float
     lng: float
     address: str | None = None
+    image_url: str | None = None
+    wikidata_id: str | None = None
+
+
+def poi_image_url(tags: dict[str, str]) -> str | None:
+    """Use only an image explicitly attached to this OSM place."""
+    commons = str(tags.get('wikimedia_commons') or '').strip()
+    if commons.casefold().startswith('file:'):
+        return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + quote(commons.split(':', 1)[1])
+    image = str(tags.get('image') or '').strip()
+    try:
+        parsed = urlsplit(image)
+        if parsed.hostname == 'commons.wikimedia.org' and parsed.path.startswith('/wiki/File:'):
+            return 'https://commons.wikimedia.org/wiki/Special:FilePath/' + quote(
+                unquote(parsed.path.split('/wiki/File:', 1)[1])
+            )
+        if parsed.scheme == 'https' and parsed.hostname and not parsed.username and not parsed.password:
+            return image
+    except ValueError:
+        pass
+    return None
+
+
+def poi_wikidata_id(tags: dict[str, str]) -> str | None:
+    """Return only a well-formed Wikidata item ID attached to this OSM place."""
+    value = str(tags.get('wikidata') or '').strip().upper()
+    return value if re.fullmatch(r'Q[1-9]\d{0,11}', value) else None
 
 
 def category_of(tags: dict[str, str]) -> str | None:
@@ -76,5 +104,15 @@ def parse_overpass(data: dict) -> list[Poi]:
             cat = 'clinic'
         ref = f'osm:{e.get("type", "x")[0]}{e.get("id")}'
         street = ' '.join(x for x in (tags.get('addr:housenumber'), tags.get('addr:street')) if x)
-        out[ref] = Poi(ref, cat, name[:200], float(lat), float(lng), street or None)
+        image_url = poi_image_url(tags)
+        out[ref] = Poi(
+            ref,
+            cat,
+            name[:200],
+            float(lat),
+            float(lng),
+            street or None,
+            image_url,
+            poi_wikidata_id(tags),
+        )
     return list(out.values())

@@ -5,13 +5,14 @@ import hmac
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.infrastructure.config import get_settings
 from app.infrastructure.db.models import FaqRow, KnowledgeDocumentRow, KnowledgeIngestJobRow
 from app.infrastructure.db.session import new_session
 from app.infrastructure.knowledge.upload_repository import enqueue_document_upload
+from app.domain.enums import VerifyStatus
 
 router = APIRouter(prefix='/api/v1/admin/knowledge', tags=['admin-knowledge'])
 _UPLOAD_CHUNK_BYTES = 1024 * 1024
@@ -39,6 +40,12 @@ class DocumentStatus(BaseModel):
     indexed_faq_count: int
     processing_error: str | None
     review_notes: list[str] | None
+
+
+class ApproveDocumentRequest(BaseModel):
+    reviewed_by: str = Field(min_length=2, max_length=120)
+    confirm_source_reviewed: bool = False
+    confirm_review_notes_resolved: bool = False
 
 
 def _require_admin_upload_key(provided: str | None = Header(default=None, alias='X-Admin-Upload-Key')) -> None:
@@ -161,3 +168,81 @@ def retry_document(document_id: int, _: None = Depends(_require_admin_upload_key
     finally:
         session.close()
     return get_document_status(document_id)
+
+
+@router.post('/documents/{document_id}/approve', response_model=DocumentStatus)
+def approve_knowledge_document(
+    document_id: int,
+    request: ApproveDocumentRequest,
+    _: None = Depends(_require_admin_upload_key),
+) -> DocumentStatus:
+    """Publish FAQs only after an explicit human review and clean source checks."""
+    if not request.confirm_source_reviewed:
+        raise HTTPException(
+            status_code=422,
+            detail='Confirm that the source content was reviewed before approving it.',
+        )
+
+    session = new_session()
+    try:
+        document = session.get(KnowledgeDocumentRow, document_id)
+        if document is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Document was not found.')
+        if document.status != 'pending_review':
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f'Document cannot be approved from status {document.status}.',
+            )
+        if document.review_notes and not request.confirm_review_notes_resolved:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    'message': 'Review and explicitly resolve the source notes before approval.',
+                    'review_notes': document.review_notes,
+                },
+            )
+        if document.expected_faq_count != document.extracted_faq_count:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    'message': 'Expected and extracted FAQ counts differ.',
+                    'expected': document.expected_faq_count,
+                    'extracted': document.extracted_faq_count,
+                },
+            )
+
+        rows = list(
+            session.scalars(select(FaqRow).where(FaqRow.document_id == document.id))
+        )
+        if len(rows) != document.extracted_faq_count or any(
+            not row.question.strip() or not row.answer.strip() for row in rows
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail='FAQ rows are incomplete or do not match the extracted count.',
+            )
+        if any(row.embedding_status != 'indexed' for row in rows):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail='FAQ vectors are not fully indexed; retry ingestion before approval.',
+            )
+
+        reviewed_at = datetime.now(timezone.utc)
+        if document.review_notes:
+            document.review_notes = [
+                *document.review_notes,
+                f'Review notes resolved by {request.reviewed_by.strip()} at {reviewed_at.isoformat()}.',
+            ]
+        document.status = 'approved'
+        for row in rows:
+            row.verify_status = VerifyStatus.VERIFIED.value
+            row.verified_by = request.reviewed_by.strip()
+            row.verified_at = reviewed_at
+            row.is_public = True
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+    return get_document_status(document_id, None)
