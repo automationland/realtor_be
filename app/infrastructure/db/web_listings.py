@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import case, func, or_, select, update
@@ -5,7 +6,8 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.domain.entities import WebListingDraft, WebListingFilter
-from app.infrastructure.db.models import JobRunRow, ProjectRow, WebListingRow
+from app.domain.housing.cadastral import Parcel
+from app.infrastructure.db.models import JobRunRow, ProjectRow, WebListingParcelRow, WebListingRow
 
 _UPDATABLE = (
     'domain',
@@ -190,6 +192,9 @@ class SqlWebListingRepository:
             for row, lat, lng in rows
         ]
 
+    def id_by_url(self, url: str) -> int | None:
+        return self.s.scalar(select(WebListingRow.id).where(WebListingRow.url == url))
+
     def project_location(self, project_id: int) -> tuple[float, float] | None:
         row = self.s.execute(
             select(func.ST_Y(ProjectRow.location), func.ST_X(ProjectRow.location)).where(
@@ -239,3 +244,71 @@ class SqlJobRunRepository:
         if name:
             q = q.where(JobRunRow.name == name)
         return [self._dict(r) for r in self.s.scalars(q)]
+
+
+class SqlParcelRepository:
+    def __init__(self, s: Session):
+        self.s = s
+
+    def upsert(self, web_listing_id: int, p: Parcel, source_image: str | None) -> int:
+        wkt = 'POLYGON((' + ','.join(f'{lng:.8f} {lat:.8f}' for lat, lng in p.ring) + '))'
+        values = {
+            'web_listing_id': web_listing_id,
+            'method': p.method,
+            'sheet_no': p.sheet_no,
+            'parcel_no': p.parcel_no,
+            'area_m2': p.area_m2,
+            'geom': func.ST_GeomFromText(wkt, 4326),
+            'source_image': source_image,
+            'note': p.note or None,
+            'meta': p.meta,
+        }
+        stmt = insert(WebListingParcelRow).values(**values)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=['web_listing_id'],
+            set_={k: getattr(stmt.excluded, k) for k in values if k != 'web_listing_id'},
+        )
+        return self.s.execute(stmt.returning(WebListingParcelRow.id)).scalar_one()
+
+    def features(self, bbox: tuple[float, float, float, float] | None, urls: list[str] | None = None) -> list[dict]:
+        q = (
+            select(
+                WebListingParcelRow,
+                WebListingRow.title,
+                WebListingRow.url,
+                WebListingRow.domain,
+                WebListingRow.price_text,
+                WebListingRow.address,
+                func.ST_AsGeoJSON(WebListingParcelRow.geom, 7),
+            )
+            .join(WebListingRow, WebListingRow.id == WebListingParcelRow.web_listing_id)
+            .where(WebListingRow.status != 'rejected')
+            .order_by(WebListingParcelRow.id)
+            .limit(500)
+        )
+        if bbox:
+            q = q.where(func.ST_Intersects(WebListingParcelRow.geom, func.ST_MakeEnvelope(*bbox, 4326)))
+        if urls is not None:
+            q = q.where(WebListingRow.url.in_(urls))
+        return [
+            {
+                'type': 'Feature',
+                'geometry': json.loads(geo),
+                'properties': {
+                    'id': p.id,
+                    'web_listing_id': p.web_listing_id,
+                    'method': p.method,
+                    'sheet_no': p.sheet_no,
+                    'parcel_no': p.parcel_no,
+                    'area_m2': _f(p.area_m2),
+                    'note': p.note,
+                    'source_image': p.source_image,
+                    'title': title,
+                    'url': url,
+                    'domain': domain,
+                    'price_text': price_text,
+                    'address': address,
+                },
+            }
+            for p, title, url, domain, price_text, address, geo in self.s.execute(q).all()
+        ]

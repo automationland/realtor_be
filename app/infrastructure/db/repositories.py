@@ -1,12 +1,13 @@
 from dataclasses import asdict
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.domain.entities import ImportReport, ProjectDraft, UnitDraft
 from app.domain.services.normalize import project_code
 from app.infrastructure.db.listings import SqlListingRepository, SqlSearchLogRepository, SqlWebCacheRepository
+from app.infrastructure.db.media import SqlMediaRepository
 from app.infrastructure.db.models import (
     DriveRootRow,
     ImportBatchRow,
@@ -16,10 +17,9 @@ from app.infrastructure.db.models import (
     ProjectRow,
     UnitRow,
 )
-from app.infrastructure.db.media import SqlMediaRepository
 from app.infrastructure.db.poi import SqlPoiRepository, SqlRouteCacheRepository
 from app.infrastructure.db.session import new_session
-from app.infrastructure.db.web_listings import SqlJobRunRepository, SqlWebListingRepository
+from app.infrastructure.db.web_listings import SqlJobRunRepository, SqlParcelRepository, SqlWebListingRepository
 
 _BATCH = 2000
 
@@ -60,13 +60,29 @@ class SqlUnitRepository:
         if not payload:
             return
         cols = [c for c in payload[0] if c not in ('project_id', 'code')]
-        for i in range(0, len(payload), _BATCH):
-            stmt = insert(UnitRow).values(payload[i : i + _BATCH])
+        # Postgres allows at most 65,535 bind parameters per statement: one per column per row.
+        batch = min(_BATCH, 60_000 // len(payload[0]))
+        for i in range(0, len(payload), batch):
+            stmt = insert(UnitRow).values(payload[i : i + batch])
             self.s.execute(
                 stmt.on_conflict_do_update(
                     index_elements=['project_id', 'code'], set_={c: stmt.excluded[c] for c in cols}
                 )
             )
+
+    def hide_except(self, keep: list[tuple[int, str]]) -> int:
+        """Hide public units that are not in ``keep`` (project id, code); returns how many were hidden."""
+        if not keep:
+            return 0
+        result = self.s.execute(
+            text(
+                # Exact codes as written by this import: an older row differing only in case is a stale twin.
+                'UPDATE unit SET is_public = false WHERE is_public AND (project_id, code) NOT IN '
+                '(SELECT * FROM unnest(CAST(:pids AS bigint[]), CAST(:codes AS text[])))'
+            ),
+            {'pids': [p for p, _ in keep], 'codes': [c for _, c in keep]},
+        )
+        return result.rowcount
 
 
 class SqlImportBatchRepository:
@@ -119,6 +135,7 @@ class SqlUnitOfWork:
         self.web_cache = SqlWebCacheRepository(self.session)
         self.search_logs = SqlSearchLogRepository(self.session)
         self.web_listings = SqlWebListingRepository(self.session)
+        self.parcels = SqlParcelRepository(self.session)
         self.job_runs = SqlJobRunRepository(self.session)
         self.media = SqlMediaRepository(self.session)
         self.poi = SqlPoiRepository(self.session)

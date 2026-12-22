@@ -5,10 +5,10 @@ from geoalchemy2 import Geometry
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Computed,
     Date,
     DateTime,
-    CheckConstraint,
     ForeignKey,
     Index,
     Integer,
@@ -103,6 +103,22 @@ class UnitRow(Base):
     source_recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     is_public: Mapped[bool] = mapped_column(Boolean, server_default='true')
     internal_note: Mapped[str | None] = mapped_column(Text)
+    # From the inventory sheet: loan and "TTTĐ" prices, each platform's fund columns
+    # ({"SalePro - Quỹ chéo": "x"}), when the platform last listed the unit, and Drive folder ids.
+    loan_price: Mapped[int | None] = mapped_column(Money)
+    tttd_price: Mapped[int | None] = mapped_column(Money)
+    fund_flags: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    source_last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    drive_folder_id: Mapped[str | None] = mapped_column(Text, index=True)
+    project_drive_id: Mapped[str | None] = mapped_column(Text)
+    # "File nội bộ": the unit's main internal file, usually its info poster (unit code, prices, layout).
+    drive_file_id: Mapped[str | None] = mapped_column(Text)
+    # The source price-table link when it is a Drive folder (the platform's own photo folder).
+    source_drive_id: Mapped[str | None] = mapped_column(Text)
+    # The sheet's "Tình trạng link/file Drive" ("Có thư mục; SUCCESS" = photos synced).
+    drive_status: Mapped[str | None] = mapped_column(Text)
+    # Every platform the sheet lists this unit on; ``source`` is the newest row's platform.
+    listed_on: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default='{}')
     updated_at: Mapped[datetime] = _updated_at()
 
 
@@ -247,9 +263,7 @@ class LearningQuestionRow(Base):
     """Canonical CCMG question bank; raw source fields are retained for audit."""
 
     __tablename__ = 'learning_question'
-    __table_args__ = (
-        Index('ix_learning_question_active_dataset', 'is_active', 'dataset_code'),
-    )
+    __table_args__ = (Index('ix_learning_question_active_dataset', 'is_active', 'dataset_code'),)
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     dataset_code: Mapped[str] = mapped_column(Text, index=True)
@@ -305,9 +319,7 @@ class LearningSessionRow(Base):
 
 class LearningAttemptRow(Base):
     __tablename__ = 'learning_attempt'
-    __table_args__ = (
-        Index('ix_learning_attempt_session', 'session_id', 'created_at'),
-    )
+    __table_args__ = (Index('ix_learning_attempt_session', 'session_id', 'created_at'),)
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(ForeignKey('learning_session.id', ondelete='CASCADE'), index=True)
@@ -471,6 +483,27 @@ class WebListingRow(Base):
     first_seen_at: Mapped[datetime] = _created_at()
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class WebListingParcelRow(Base):
+    """Land parcel drawn for a web listing from its certificate photo (surveyed corners or an estimate)."""
+
+    __tablename__ = 'web_listing_parcel'
+    __table_args__ = (
+        Index('ix_web_listing_parcel_geo', 'geom', postgresql_using='gist'),
+        CheckConstraint("method in ('surveyed', 'estimated')", name='ck_web_listing_parcel_method'),
+    )
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    web_listing_id: Mapped[int] = mapped_column(ForeignKey('web_listing.id', ondelete='CASCADE'), unique=True)
+    method: Mapped[str] = mapped_column(Text)
+    sheet_no: Mapped[str | None] = mapped_column(Text)
+    parcel_no: Mapped[str | None] = mapped_column(Text)
+    area_m2: Mapped[Decimal | None] = mapped_column(Area)
+    geom = mapped_column(Geometry('POLYGON', srid=4326, spatial_index=False))
+    source_image: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    meta: Mapped[dict] = mapped_column(JSONB, server_default='{}')
+    created_at: Mapped[datetime] = _created_at()
 
 
 class JobRunRow(Base):

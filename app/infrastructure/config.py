@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     nearby_scan_pause_s: float = 5.0
     route_cache_days: int = 30
     faq_draft_preview: bool = False
+    # Small vision model for the yes/no "is this the unit's info poster" check in sync-unit-posters.
+    poster_check_model: str = 'gemini-3.5-flash-lite'
 
 
 @lru_cache

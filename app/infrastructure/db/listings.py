@@ -1,13 +1,13 @@
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import and_, func, select, update
+from sqlalchemy import and_, exists, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.domain.entities import UnitFilter, WebHit
 from app.domain.enums import ACTIVE_STATUSES, PriceFlag, UnitStatus, category_of
-from app.infrastructure.db.media import SqlMediaRepository
-from app.infrastructure.db.models import ProjectAliasRow, ProjectRow, SearchLogRow, UnitRow, WebSourceRow
+from app.infrastructure.db.media import UNIT_POSTER, SqlMediaRepository
+from app.infrastructure.db.models import MediaFileRow, ProjectAliasRow, ProjectRow, SearchLogRow, UnitRow, WebSourceRow
 
 _PRICED = (PriceFlag.OK.value, PriceFlag.EARLY_GT_LIST.value)
 _AREA = func.coalesce(UnitRow.area_net, UnitRow.area_gross, UnitRow.land_area)
@@ -44,6 +44,15 @@ def _unit_conditions(f: UnitFilter) -> list:
         c.append(_AREA <= f.area_max)
     if f.directions:
         c.append(UnitRow.directions.overlap(f.directions))
+    if f.with_poster:
+        c.append(
+            exists().where(
+                MediaFileRow.unit_id == UnitRow.id,
+                MediaFileRow.kind == UNIT_POSTER,
+                MediaFileRow.is_public.is_(True),
+                MediaFileRow.status == 'ready',
+            )
+        )
     return c
 
 
@@ -99,7 +108,13 @@ class SqlListingRepository:
             .limit(f.limit)
             .offset(f.offset)
         ).all()
-        return [_unit_dict(u, n) for u, n in rows], total
+        return self._with_posters([_unit_dict(u, n) for u, n in rows]), total
+
+    def _with_posters(self, units: list[dict]) -> list[dict]:
+        posters = SqlMediaRepository(self.s).unit_posters([u['id'] for u in units])
+        for u in units:
+            u['poster_url'] = posters.get(u['id'])
+        return units
 
     def count_projects(self, f: UnitFilter) -> int:
         q = select(func.count(func.distinct(UnitRow.project_id))).where(*_unit_conditions(f))
@@ -111,7 +126,7 @@ class SqlListingRepository:
             .join(ProjectRow, ProjectRow.id == UnitRow.project_id)
             .where(UnitRow.id == unit_id, UnitRow.is_public.is_(True), ProjectRow.is_public.is_(True))
         ).first()
-        return _unit_dict(*row) if row else None
+        return self._with_posters([_unit_dict(*row)])[0] if row else None
 
     def _projects(self, ids: list[int]) -> dict[int, dict]:
         if not ids:

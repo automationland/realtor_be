@@ -4,12 +4,26 @@ let LIST=[];
 
 /* ---------- bản đồ ---------- */
 const map=L.map('map',{zoomControl:false,zoomSnap:0.1,maxZoom:21}).setView([10.772,106.610],13.4);
-const streetLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri, HERE, Garmin, (c) OpenStreetMap contributors, and the GIS user community',maxZoom:21,maxNativeZoom:19}).addTo(map);
+/* Esri answers a grey "Map data not yet available" tile (always 2521 bytes) where it has no detail at a zoom, e.g.
+   Củ Chi at z18+. Such tiles are replaced by the nearest lower zoom that has data, scaled up, so the map never breaks. */
+const ESRI_EMPTY_TILE_BYTES=2521;
+const FallbackTileLayer=L.TileLayer.extend({
+  createTile(coords,done){const tile=document.createElement('canvas');tile.width=tile.height=256;const ctx=tile.getContext('2d');
+    const load=async(z,x,y)=>{const res=await fetch(L.Util.template(this._url,{z,x,y,s:'a'}),{mode:'cors'});if(!res.ok)throw new Error('HTTP '+res.status);
+      const blob=await res.blob();return blob.size===ESRI_EMPTY_TILE_BYTES?null:createImageBitmap(blob)};
+    (async()=>{for(let up=0;up<=4&&coords.z-up>=0;up++){const k=2**up,img=await load(coords.z-up,Math.floor(coords.x/k),Math.floor(coords.y/k));
+        if(img){const size=256/k;ctx.drawImage(img,(coords.x%k)*size,(coords.y%k)*size,size,size,0,0,256,256);return done(null,tile)}}
+      done(null,tile)})().catch(err=>done(err,tile));
+    return tile}});
+const streetLayer=new FallbackTileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri, HERE, Garmin, (c) OpenStreetMap contributors, and the GIS user community',maxZoom:21,maxNativeZoom:19}).addTo(map);
 const satelliteLayer=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics, and the GIS User Community',maxZoom:21,maxNativeZoom:19});
 const satelliteLabels=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'',maxZoom:21,maxNativeZoom:19,pane:'overlayPane'});
 const ic=h=>L.divIcon({className:'',html:h,iconSize:[0,0]});
 let layers=L.layerGroup().addTo(map);
-function setBasemap(type){const satellite=type==='satellite';if(satellite){if(map.hasLayer(streetLayer))map.removeLayer(streetLayer);if(!map.hasLayer(satelliteLayer))satelliteLayer.addTo(map);if(!map.hasLayer(satelliteLabels))satelliteLabels.addTo(map)}else{if(map.hasLayer(satelliteLabels))map.removeLayer(satelliteLabels);if(map.hasLayer(satelliteLayer))map.removeLayer(satelliteLayer);if(!map.hasLayer(streetLayer))streetLayer.addTo(map)}document.querySelectorAll('[data-basemap]').forEach(button=>{const active=button.dataset.basemap===type;button.classList.toggle('on',active);button.setAttribute('aria-pressed',String(active))});requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
+const planLayer=new FallbackTileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri, HERE, Garmin, (c) OpenStreetMap contributors',maxZoom:22,maxNativeZoom:19});
+let basemap='street';
+/* street = 2D, satellite = Vệ tinh, plan = nền 2D làm xám nhạt kiểu bản đồ địa chính (bật cùng lớp Địa chính) */
+function setBasemap(type){basemap=type;const want={street:[streetLayer],satellite:[satelliteLayer,satelliteLabels],plan:[planLayer]}[type]||[streetLayer];for(const l of [streetLayer,satelliteLayer,satelliteLabels,planLayer])if(!want.includes(l)&&map.hasLayer(l))map.removeLayer(l);for(const l of want)if(!map.hasLayer(l))l.addTo(map);$('map').classList.toggle('plan-map',type==='plan');document.querySelectorAll('[data-basemap]').forEach(button=>{const active=button.dataset.basemap===type;button.classList.toggle('on',active);button.setAttribute('aria-pressed',String(active))});if(parcelOn)loadParcels().catch(()=>{});requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
 document.querySelectorAll('[data-basemap]').forEach(button=>button.addEventListener('click',()=>setBasemap(button.dataset.basemap)));
 
 /* ---------- tiện ích ---------- */
@@ -70,6 +84,12 @@ function areaSearchRadius(area,displayName=''){
   const resolvedRadius=adminRadius(resolved);if(resolvedRadius)return resolvedRadius;
   return 2500;
 }
+function drawAreaBoundary(boundary,count){
+  if(!boundary?.geojson)return null;
+  const shape=L.geoJSON(boundary.geojson,{style:{color:'#dc2626',weight:2,dashArray:'7 5',fillColor:'#dc2626',fillOpacity:.08},interactive:false}).addTo(layers);
+  const b=shape.getBounds();if(!b.isValid())return null;
+  L.marker(b.getCenter(),{icon:ic('<div class="search-area-pin"><span>⌖</span><b>'+escapeHtml(boundary.name||'Khu vực tìm')+(count?'<br>'+count+' tin chưa có địa chỉ cụ thể · nằm trong vùng này':'')+'</b></div>'),interactive:false,zIndexOffset:-100}).addTo(layers);
+  return {circle:shape,radius:0}}
 function drawSearchArea(mapCenter,area,count){
   if(!mapCenter||mapCenter.precision!=='approximate')return null;
   const center=mapPoint(mapCenter.lat,mapCenter.lon);if(!center)return null;
@@ -111,7 +131,7 @@ function housingRequirementsFromMessage(q,area){
 }
 function housingLocalArea(area){return /^(?:quan|huyen|phuong|xa|thi tran|thi xa|q\.|p\.)\s/.test(normalizeIntent(area||''))}
 function housingParentArea(area){if(!area)return null;const labelled=[...area.matchAll(/(?:tỉnh|tinh|thành phố|thanh pho|tp\.)\s+([^,;]+)/giu)];if(labelled.length)return labelled.at(-1)[1].trim();const city=area.match(/(?:Hà Nội|Ha Noi|Hồ Chí Minh|Ho Chi Minh|TP\.?\s*HCM|TPHCM|Đà Nẵng|Da Nang|Hải Phòng|Hai Phong|Cần Thơ|Can Tho)\s*$/iu);if(city)return city[0].trim();const tail=area.split(',').at(-1).trim();return !housingLocalArea(tail)?tail:null}
-function setChatPresentation(q){const s=normalizeIntent(q);const legalQuestion=isLegalIntent(q)&&!isExplicitHousingSearch(q);const housing=!legalQuestion&&isHousingStart(q);const studyPrompt=/\b(ccmg|chung chi|on thi|de thi|trac nghiem)\b/.test(s);const nearbyIntent=/\b(chi duong|duong toi|duong di|di bo|lai xe|tien ich quanh|tien ich xung quanh|tim them tien ich|gan nhat|truong hoc|truong cap|mam non|benh vien|cho gan|sieu thi|tttm)\b/.test(s);const legalReference=legalQuestion;const followUp=!legalQuestion&&state.searched&&/\b(can|tien ich|truong hoc|truong cap|mam non|cho|benh vien|duong toi|duong di|gia|re|so sanh|quay lai|di bo|khoang cach|gan nhat)\b/.test(s);const nonStudyContext=housing||legalQuestion||nearbyIntent||followUp||projectFaqQuestion(q);const study=studyPrompt||isStudyExit(q)||(Boolean(activeLearningSession)&&!nonStudyContext);const awaitingArea=!legalQuestion&&((state.housing?.active&&state.housing.step==='area')||(isHousingStart(q)&&!extractHousingArea(q)));const refining=!legalQuestion&&state.housing?.active&&state.housing.step==='preferences';const mapMode=!study&&!legalReference&&!projectFaqQuestion(q)&&!awaitingArea&&(housing||followUp||refining);chatPresentation=study&&!isStudyExit(q)?'study':'compact';$('dock').classList.toggle('study-mode',chatPresentation==='study');$('stage').classList.toggle('chat-only',!mapMode);$('stage').classList.toggle('housing-mode',mapMode);if(mapMode&&innerWidth<=820&&$('upload-sidebar').classList.contains('open'))setUploadSidebar(false);requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
+function setChatPresentation(q){const s=normalizeIntent(q);const legalQuestion=isLegalIntent(q)&&!isExplicitHousingSearch(q);const housing=!legalQuestion&&isHousingStart(q);const studyPrompt=/\b(ccmg|chung chi|on thi|de thi|trac nghiem)\b/.test(s);const nearbyIntent=/\b(chi duong|duong toi|duong di|di bo|lai xe|tien ich quanh|tien ich xung quanh|tim them tien ich|gan nhat|truong hoc|truong cap|mam non|benh vien|cho gan|sieu thi|tttm)\b/.test(s);const parcelIntent=/\b(dia chinh|thua dat|so thua|thua \d+|to ban do|ranh dat|ranh thua)\b/.test(s)||(parcelOn&&/\b(ve tinh|tat lop|tat dia chinh)\b/.test(s));const legalReference=legalQuestion&&!parcelIntent;const followUp=!legalQuestion&&state.searched&&/\b(can|tien ich|truong hoc|truong cap|mam non|cho|benh vien|duong toi|duong di|gia|re|so sanh|quay lai|di bo|khoang cach|gan nhat)\b/.test(s);const nonStudyContext=housing||legalQuestion||nearbyIntent||followUp||projectFaqQuestion(q);const study=studyPrompt||isStudyExit(q)||(Boolean(activeLearningSession)&&!nonStudyContext);const awaitingArea=!legalQuestion&&((state.housing?.active&&state.housing.step==='area')||(isHousingStart(q)&&!extractHousingArea(q)));const refining=!legalQuestion&&state.housing?.active&&state.housing.step==='preferences';const mapMode=parcelIntent||(!study&&!legalReference&&!projectFaqQuestion(q)&&!awaitingArea&&(housing||followUp||refining));chatPresentation=study&&!isStudyExit(q)?'study':'compact';$('dock').classList.toggle('study-mode',chatPresentation==='study');$('stage').classList.toggle('chat-only',!mapMode);$('stage').classList.toggle('housing-mode',mapMode);if(mapMode&&innerWidth<=820&&$('upload-sidebar').classList.contains('open'))setUploadSidebar(false);requestAnimationFrame(()=>map.invalidateSize({pan:false}))}
 function dockOn(q){if(q)setChatPresentation(q);$('hero').classList.add('hide');$('dock').classList.add('on')}
 function live(t){if(t){$('dlive').style.display='';$('dliveT').textContent=t}else $('dlive').style.display='none'}
 
@@ -130,6 +150,8 @@ function drawPins(){layers.clearLayers();Object.keys(PINS).forEach(k=>delete PIN
     const co=items.find(l=>l.kind==='company'),webs=items.filter(l=>l.kind!=='company'),lead=co||webs[0],extra=co?webs.length:webs.length-1;
     const reference=lead.coordinates?.precision==='street',recommended=items.some(item=>LIST.indexOf(item)<3);
     const html='<div class="house-pin'+(reference?' reference-pin':'')+(recommended?' recommended-pin':'')+'" id="pin'+lead.id+'" title="'+escapeHtml(items.length>1?items.length+' căn cùng điểm tham chiếu':lead.t)+'"><svg viewBox="0 0 64 84" aria-hidden="true"><path fill="#dc2626" d="M32 0C14.3 0 0 14.3 0 32c0 23 32 52 32 52s32-29 32-52C64 14.3 49.7 0 32 0Z"/><circle cx="32" cy="31" r="14" fill="white"/></svg><span>'+(items.length>1?items.length+' căn · ':recommended?'Đề xuất · ':'')+escapeHtml(lead.price||'')+(reference?' · gần đúng':'')+'</span></div>';
+    // Ring the pin: a tight circle for a house-level address, a wide dashed one for a street reference.
+    if(!co)L.circle(lead.ll,{radius:reference?250:35,color:reference?'#f59e0b':'#dc2626',weight:reference?1.5:1,dashArray:reference?'5 5':null,fillColor:reference?'#f59e0b':'#dc2626',fillOpacity:reference?.08:.15,interactive:false}).addTo(layers);
     const m=L.marker(lead.ll,{icon:ic(html),zIndexOffset:co?400:0}).addTo(layers);
     if(items.length>1)m.bindPopup(()=>mapListingChoices(items,m),{maxWidth:300,maxHeight:280});
     else m.on('click',()=>pick(lead.id));
@@ -150,11 +172,21 @@ function card(l){
   const nearBlock=l.ll?'<div class="near" id="near-'+nearKey(l)+'"><div class="co-web-h">Tiện ích quanh '+(l.coordinates?.precision==='street'?'điểm tham chiếu':'vị trí căn')+' <small>(chim bay)</small></div><div class="near-load">Đang tải dữ liệu OpenStreetMap…</div></div>':'<p class="near-tip">Chưa có tọa độ căn để xem tiện ích.</p>';
   const address=l.address||l.coordinates?.display_name;
   const place=address?'<div class="property-address">⌖ '+escapeHtml(address)+'</div>':'';
+  if(l.kind==='unit')return unitCard(l,photo,price,title,features,nearBlock);
   const location=escapeHtml(l.coordinates?.precision==='address'?'Tọa độ theo địa chỉ tin':l.coordinates?.precision==='street'?'Ghim tham chiếu trên đường; chưa xác định số nhà. Khoảng cách tiện ích gần đúng.':'Chưa đủ vị trí để ghim');
   return '<div class="ph'+(images.length?' has-photo':'')+'">'+photo+'<span class="pr">'+price+'</span><button class="cl" onclick="hideHov()" aria-label="Đóng chi tiết">✕</button></div>'+gallery+
   '<div class="pb web-pb"><div class="web-head"><span class="wav">'+escapeHtml(source.charAt(0).toUpperCase())+'</span><span>TIN TRÊN WEB · <b>'+source+'</b></span><i>'+(l.saved?'đã lưu · ':'')+'chưa xác minh</i></div><h3>'+(url?'<a class="src-title" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">'+title+' ↗</a>':title)+'</h3>'+place+
   '<div class="specs">'+features.map(item=>'<span>'+item+'</span>').join('')+'<span>'+location+'</span></div>'+listingDescription(l.why)+listingEvidence(l)+
   '<div class="acts"><button class="btn sec" type="button" onclick="openListingPhotos('+l.id+',0)">Xem ảnh</button>'+(url?'<a class="btn web-open" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Tin gốc ↗</a>':'')+'</div>'+nearBlock+'</div>'}
+function unitCard(l,photo,price,title,features,nearBlock){const u=l.unit,extra=[u.directions?.length?'Hướng '+u.directions.join(', '):null,Number.isFinite(u.floor)?'Tầng '+u.floor:null,u.early_price?'TT sớm '+money(u.early_price):null,u.status].filter(Boolean).map(escapeHtml);
+  return '<div class="ph has-photo">'+photo+'<span class="pr">'+price+'</span><button class="cl" onclick="hideHov()" aria-label="Đóng chi tiết">✕</button></div>'+
+  '<div class="pb web-pb"><div class="web-head"><span class="wav co">K</span><span>KHO CÔNG TY · <b>'+escapeHtml(u.project.name)+'</b></span><i>phiếu thông tin căn</i></div><h3>'+title+'</h3>'+
+  '<div class="specs">'+[...features,...extra].map(item=>'<span>'+item+'</span>').join('')+'<span>'+(hasMapLocation(l)?'Ghim theo vị trí dự án':'Dự án chưa có tọa độ')+'</span></div>'+
+  '<div class="acts"><button class="btn sec" type="button" onclick="openListingPhotos('+l.id+',0)">Xem phiếu căn</button></div>'+nearBlock+'</div>'}
+function unitItem(u,i,projects){const p=projects.get(u.project.id),area=u.area_net??u.area_gross??u.land_area;
+  return {id:i+1,kind:'unit',unit:u,ll:p?.location?mapPoint(p.location.lat,p.location.lng):null,coordinates:null,price:u.list_price?money(u.list_price):'Giá liên hệ',priceVnd:u.list_price,
+    title:u.code+' · '+u.project.name,t:u.code+' · '+u.project.name,d:'Kho công ty',w:'Kho công ty',url:null,why:'',areaSqm:area,bedrooms:u.bedrooms,propertyType:u.unit_type,images:[u.poster_url],
+    reasons:['Căn trong kho công ty','Có phiếu thông tin'],s:['Kho công ty',p?.location?'Vị trí dự án':'Chưa có tọa độ dự án']}}
 function listingDescription(value){const text=cleanListingSnippet(value||'');if(!text)return '';const short=text.length>120?text.slice(0,117).trimEnd()+'…':text;return '<p class="listing-summary">'+escapeHtml(short)+'</p>'+(text.length>120?'<details class="listing-description"><summary>Xem mô tả</summary><p>'+escapeHtml(text)+'</p></details>':'')}
 function listingEvidence(l){const e=l.locationEvidence;if(!e)return '';return '<details class="listing-description"><summary>Đối chiếu khu vực và nguồn tin</summary><p>Khu vực yêu cầu: '+escapeHtml(e.requested_area)+'.<br>'+ (e.source_field==='catalog_card'?'Danh mục nguồn và thẻ tin ghi: ':'Tin ghi: ')+escapeHtml(cleanListingSnippet(e.evidence_text,1200))+'<br>'+(l.fetchedAt?'Tra cứu lúc '+escapeHtml(new Date(l.fetchedAt).toLocaleString('vi-VN')):'')+(safeListingUrl(e.context_source_url)?'<br><a href="'+escapeHtml(safeListingUrl(e.context_source_url))+'" target="_blank" rel="noopener noreferrer">Mở danh mục nguồn ↗</a>':'')+'</p></details>'}
 let photoViewer=null,photoItems=[],photoIndex=0,photoReturnFocus=null;
@@ -184,8 +216,9 @@ function companyCard(l){
   '<div class="specs"><span>'+st.units+' căn khớp</span><span>Trung vị '+money(st.price_median)+'</span><span>'+escapeHtml(String(st.area_min??'—'))+'–'+escapeHtml(String(st.area_max??'—'))+' m²</span>'+types+'</div>'+table+webBlock+
   '<div class="acts">'+(maps?'<a class="btn pri" href="'+escapeHtml(maps)+'" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>':'')+(site?'<a class="btn sec" href="'+escapeHtml(site)+'" target="_blank" rel="noopener noreferrer">Website ↗</a>':'')+'</div>'+nearBlock+'</div>'}
 function safeListingUrl(value){try{const u=new URL(value);return ['https:','http:'].includes(u.protocol)?u.href:''}catch{return ''}}
-function safeImageUrl(value){try{const u=new URL(value);return u.protocol==='https:'?u.href:''}catch{return ''}}
-function propertyPhotos(listing){return(listing.images||[]).map(safeImageUrl).filter(url=>{if(!url)return false;const path=new URL(url).pathname;return /\.(?:jpe?g|png|webp|avif)(?:$|\/)/i.test(path)&&!/(?:^|\/|[-_.])(?:twitter(?:[-_]image)?|og[-_]?image|social|share|logo|banner|favicon|default|image[-_]?thumbnail|placeholder|no[-_]?image|avatar|icon|badge|watermark)(?:[._/-]|$)/i.test(path)}).slice(0,8)}
+function isMediaPath(value){return typeof value==='string'&&/^\/api\/v1\/media\/\d+$/.test(value)}
+function safeImageUrl(value){if(isMediaPath(value))return value;try{const u=new URL(value);return u.protocol==='https:'?u.href:''}catch{return ''}}
+function propertyPhotos(listing){return(listing.images||[]).map(safeImageUrl).filter(url=>{if(!url)return false;if(isMediaPath(url))return true;const path=new URL(url).pathname;return /\.(?:jpe?g|png|webp|avif)(?:$|\/)/i.test(path)&&!/(?:^|\/|[-_.])(?:twitter(?:[-_]image)?|og[-_]?image|social|share|logo|banner|favicon|default|image[-_]?thumbnail|placeholder|no[-_]?image|avatar|icon|badge|watermark)(?:[._/-]|$)/i.test(path)}).slice(0,8)}
 function cleanListingSnippet(value,maxLength=440){return String(value||'').replace(/\\+([_*`#|])/g,'$1').replace(/<[^>]*>/g,' ').replace(/&(?:nbsp|amp|quot|lt|gt);/gi,' ').replace(/(?:^|\s)#{1,6}\s*/g,' ').replace(/(?:^|\s)[._-]+(?=\s|$)/g,' ').replace(/\*\*|__|```?|\|{2,}|(?:[_-]\s*){4,}|\s*#{2,}\s*/g,' ').replace(/[\r\n\t]+/g,' ').replace(/\s{2,}/g,' ').trim().slice(0,maxLength)}
 function hasExactAddress(item){return item?.coordinates?.precision==='address'&&typeof item.address==='string'&&/^\s*(?:số\s*)?\d+[A-Za-z]?(?:\/\d+[A-Za-z]?)?(?:\s*[-–]\s*\d+[A-Za-z]?)?\s+(?:đường\s+)?[A-ZÀ-Ỵ][^,;|]{2,60}/i.test(item.address)}
 function isUsablePhotoSize(width,height){return Math.max(width,height)>=500&&Math.min(width,height)>=300&&Math.max(width,height)/Math.min(width,height)<3}
@@ -252,7 +285,7 @@ function drawOne(d,lineCol,g){const path=d.path,col='#111111',walk=d.mode==='wal
   animateLine(path,{color:'#fff',weight:10,opacity:.95,lineCap:'round',lineJoin:'round'},g);
   animateLine(path,{color:lineCol,weight:6,opacity:1,lineCap:'round',lineJoin:'round',dashArray:walk?'1 10':null,className:'route-main'},g);
   const listingKey=nearKey(state.ctx),destVisible=hasPoiMarker(nearLayer,d.poi.id,listingKey);
-  if(!destVisible)L.marker([d.poi.lat,d.poi.lng],{icon:ic('<div class="near-pt dest" data-poi-id="'+escapeHtml(d.poi.id)+'" data-listing-key="'+escapeHtml(listingKey)+'" style="--c:'+col+'"><span>'+(NEAR_IC[d.poi.category]||'•')+'</span><b>'+escapeHtml(shortName(d.poi.name))+'</b></div>'),zIndexOffset:600}).addTo(g);
+  if(!destVisible)L.marker([d.poi.lat,d.poi.lng],{icon:ic('<div class="near-pt dest" title="'+escapeHtml(d.poi.name)+'" data-poi-id="'+escapeHtml(d.poi.id)+'" data-listing-key="'+escapeHtml(listingKey)+'" style="--c:'+col+'"><span>'+(NEAR_IC[d.poi.category]||'•')+'</span></div>'),zIndexOffset:600}).addTo(g);
   const mid=path[Math.floor(path.length/2)];
   L.marker(mid,{icon:ic('<div class="route-tag" style="border-color:#111">'+(walk?'ĐI BỘ':'DI CHUYỂN')+' <b>'+mins(d.typical_s??d.duration_s)+'</b> · '+dist(d.distance_m)+'</div>'),zIndexOffset:700}).addTo(g);
   const ends=[[d.project.lat,d.project.lng],[d.poi.lat,d.poi.lng]];
@@ -318,7 +351,7 @@ function drawNear(l,cats,all,iconsOnly,noFit){nearLayer.clearLayers();const from
   cats.forEach(c=>(all?c.items:c.items.slice(0,1)).forEach((it,i)=>{const to=[it.lat,it.lng],col=NEAR_COLOR[c.category]||'#93C5FD';pts.push(to);
     if(!iconsOnly)L.polyline([from,to],{color:col,weight:i?2:3,opacity:i?.55:.95,dashArray:'7 7',className:'near-line'}).addTo(nearLayer);
     const routeAlreadyShowsPoi=[...ROUTES.values()].some(({g})=>g.getLayers().some(m=>{const el=m.getElement?.()?.querySelector('.near-pt');return el?.dataset.poiId===String(it.id)&&el?.dataset.listingKey===nearKey(l)}));
-    if(!routeAlreadyShowsPoi)L.marker(to,{icon:ic('<div class="near-pt'+(cats.length>1?' compact':'')+'" data-poi-id="'+escapeHtml(it.id)+'" data-listing-key="'+escapeHtml(nearKey(l))+'" style="--c:'+col+'"><span>'+(NEAR_IC[c.category]||'•')+'</span><b>'+dist(it.distance_m)+' · '+escapeHtml(shortName(it.name))+'</b></div>'),zIndexOffset:300}).on('click',()=>{state.ctx=l;routeToPoi(l,c.category,it)}).addTo(nearLayer)}));
+    if(!routeAlreadyShowsPoi)L.marker(to,{icon:ic('<div class="near-pt" title="'+escapeHtml(dist(it.distance_m)+' · '+it.name)+'" data-poi-id="'+escapeHtml(it.id)+'" data-listing-key="'+escapeHtml(nearKey(l))+'" style="--c:'+col+'"><span>'+(NEAR_IC[c.category]||'•')+'</span></div>'),zIndexOffset:300}).on('click',()=>{state.ctx=l;routeToPoi(l,c.category,it)}).addTo(nearLayer)}));
   if(pts.length>1&&!noFit)map.flyToBounds(L.latLngBounds(pts),{...fitPad(),maxZoom:16,duration:.9})}
 map.on('move zoom',()=>{if($('hov').classList.contains('on')&&state.hovLL)placeHov(state.hovLL)});
 function showListingDetail(l,replace=true){if(replace)document.querySelectorAll('.selected-listing-detail').forEach(node=>node.remove());const detail=document.createElement('article');detail.className='da selected-listing-detail';detail.innerHTML=card(l);$('dm').append(detail);const close=detail.querySelector('.cl');if(close)close.onclick=()=>detail.remove();detail.querySelectorAll('.detail-photo').forEach(img=>img.addEventListener('error',()=>dropListing(l.id)));detail.querySelectorAll('.property-gallery img').forEach(img=>img.addEventListener('error',()=>img.closest('a')?.remove()));if(l.ll)loadNear(l);requestAnimationFrame(()=>{const dm=$('dm');dm.scrollTop+=detail.getBoundingClientRect().top-dm.getBoundingClientRect().top})}
@@ -332,7 +365,8 @@ let tab='web';
 function rail(){
   const located=LIST.filter(hasMapLocation);
   $('rtabs').innerHTML='<span class="map-result-count">'+LIST.length+' tin phù hợp · '+located.length+' căn có vị trí · '+Math.min(3,LIST.length)+' gợi ý nổi bật</span>';
-  $('cards').innerHTML=LIST.slice(0,3).map(webRail).join('');
+  const top=LIST.slice(0,3),more=LIST.slice(3);
+  $('cards').innerHTML=(more.length?'<div class="rgroup-label">Phù hợp nhất</div>':'')+top.map(l=>webRail(l,true)).join('')+(more.length?'<div class="rgroup-label more">Các căn khác · '+more.length+'</div>'+more.map(l=>webRail(l,false)).join(''):'');
   $('cards').querySelectorAll('.rimg img').forEach(img=>img.addEventListener('error',()=>{const fallback=document.createElement('span');fallback.className='rimg-empty';fallback.textContent='⌂';img.replaceWith(fallback)}));
   $('cards').onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();$('cards').scrollBy({left:e.deltaY*1.2,behavior:'smooth'})}};
   $('cards').querySelectorAll('.rc').forEach(c=>{c.onclick=()=>pick(Number(c.dataset.id));c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(Number(c.dataset.id))}}});renderUnlocated()
@@ -353,12 +387,13 @@ $('tourPause').onclick=()=>{state.paused=!state.paused;$('tourPause').textConten
 $('tourNext').onclick=()=>{state.skip=true;state.paused=false;$('tourPause').textContent='❚❚ Tạm dừng'};
 
 /* ---------- các kịch bản ---------- */
-function clearOverlay(){map.addLayer(layers);['mode','legend','sheetTitle'].forEach(i=>$(i).classList.remove('on'));$('sheet').classList.remove('on');$('pinfo').classList.remove('on')}
-function webRail(l){const dom=String(l.d||'web'),photo=safeImageUrl(l.images?.[0]);
-  return '<article class="rc web'+(state.focus==l.id?' sel':'')+'" role="button" tabindex="0" aria-label="Xem chi tiết '+escapeHtml(l.t)+'" data-id="'+l.id+'">'+(photo?'<div class="rimg"><img src="'+escapeHtml(photo)+'" alt="" loading="lazy" referrerpolicy="no-referrer"></div>':'')+
-  '<div class="rb"><div class="wtop"><span class="wav">'+escapeHtml(dom.charAt(0).toUpperCase())+'</span><span class="wdom">'+escapeHtml(dom)+'</span></div>'+
+function clearOverlay(){map.addLayer(layers);['mode','legend'].forEach(i=>$(i).classList.remove('on'));if(!parcelOn)$('sheetTitle').classList.remove('on');$('sheet').classList.remove('on');$('pinfo').classList.remove('on')}
+function webRail(l,best=true){const dom=String(l.d||'web'),photo=safeImageUrl(l.images?.[0]);
+  return '<article class="rc web'+(best?' best':' more')+(state.focus==l.id?' sel':'')+'" role="button" tabindex="0" aria-label="Xem chi tiết '+escapeHtml(l.t)+'" data-id="'+l.id+'">'+(photo?'<div class="rimg"><img src="'+escapeHtml(photo)+'" alt="" loading="lazy" referrerpolicy="no-referrer"></div>':'')+
+  '<div class="rb"><div class="wtop"><span class="wav'+(l.kind==='unit'?' co':'')+'">'+escapeHtml(dom.charAt(0).toUpperCase())+'</span><span class="wdom">'+escapeHtml(dom)+'</span>'+(l.saved?'<span class="saved-tag" title="Tin đã lưu từ lần tìm trước">Tin đã lưu</span>':'')+(l.parcel?'<span class="parcel-tag" title="Có sơ đồ thửa đọc từ ảnh sổ">Địa chính</span>':'')+'</div>'+
   (Number.isFinite(l.priceVnd)&&l.priceVnd>0?'<span class="p">'+escapeHtml(money(l.priceVnd))+'</span>':'<span class="p nop">Xem giá trên tin</span>')+'<b>'+escapeHtml(l.t)+'</b>'+
-  '<span class="rsrc">'+(hasMapLocation(l)?'Xem trên bản đồ · Chi tiết':'Chưa có tọa độ · Chi tiết')+'</span></div></article>'}
+  (best&&l.reasons?.length?'<span class="rwhy">'+l.reasons.slice(0,2).map(escapeHtml).join(' · ')+'</span>':'')+
+  '<span class="rsrc">'+(Number.isFinite(l.matchScore)?'<i class="rscore">Phù hợp '+l.matchScore+'%</i> · ':'')+(hasMapLocation(l)?'Xem trên bản đồ · Chi tiết':'Chưa có tọa độ · Chi tiết')+'</span></div></article>'}
 function unlocatedListingCard(l){const image=safeImageUrl(l.images?.[0]),url=safeListingUrl(l.url),facts=[l.priceVnd?money(l.priceVnd):l.price,Number.isFinite(l.areaSqm)?`${l.areaSqm} m²`:null,Number.isFinite(l.bedrooms)?`${l.bedrooms} phòng ngủ`:null].filter(Boolean).join(' · '),stateLabel=l.criteriaMatch==='unverified'?'Chưa xác minh đủ tiêu chí':'Chưa xác định vị trí';return '<article class="unlocated-listing">'+(image?'<img src="'+escapeHtml(image)+'" alt="Ảnh tin '+escapeHtml(l.t)+'" loading="lazy" referrerpolicy="no-referrer">':'<div class="unlocated-placeholder">⌂</div>')+'<div class="unlocated-copy"><b>'+escapeHtml(l.t)+'</b><span>'+escapeHtml(facts||'Thông tin giá/diện tích chưa được trích xuất')+'</span><small>'+escapeHtml(l.d||'Nguồn web')+' · '+stateLabel+'</small>'+(url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Mở tin gốc ↗</a>':'')+'</div></article>'}
 function compactListingResult(l){const photos=propertyPhotos(l),facts=[l.priceVnd?money(l.priceVnd):l.price,l.areaSqm?l.areaSqm+' m²':null,l.bedrooms?l.bedrooms+' PN':null].filter(Boolean).join(' · ');return '<article class="listing-result"><button class="result-photo" type="button" onclick="openListingPhotos('+l.id+',0)" aria-label="Xem ảnh căn '+l.id+'"><img src="'+escapeHtml(photos[0])+'" alt="Ảnh căn nhà" loading="lazy" referrerpolicy="no-referrer"><span>'+photos.length+' ảnh ⤢</span></button><div class="result-copy"><b>'+escapeHtml(l.t)+'</b><strong>'+escapeHtml(facts)+'</strong><small>'+escapeHtml(l.d||'Nguồn web')+' · '+(l.coordinates?.precision==='street'?'Theo đường · gần đúng':hasMapLocation(l)?'Có vị trí':'Chưa có tọa độ căn')+'</small><button class="btn sec" type="button" onclick="pick('+l.id+')">Xem chi tiết</button></div></article>'}
 function coRail(l){return '<article class="rc co'+(state.focus==l.id?' sel':'')+'" data-id="'+l.id+'"><div class="rimg"><img src="'+escapeHtml(coImages(l)[0]||'')+'" alt="" loading="lazy"></div><div class="rb"><div class="wtop"><span class="wav co">C</span><span class="wdom">Kho công ty</span><span class="wtag co">'+l.stats.units+' căn</span></div>'+
@@ -369,29 +404,39 @@ async function sSearch(r,searchQuery=lastQuestion,afterSearchMessage=null){
   clearOverlay();stopTour();state.searched=true;state.focus=null;state.ctx=null;state.lastRoute=null;clearRoutes();nearLayer.clearLayers();LIST=[];drawPins();$('rail').classList.remove('on');$('cards').replaceChildren();$('rtabs').replaceChildren();live('Đang tìm nhà phù hợp…');
   try{
     const q=encodeURIComponent(searchQuery);
-    const web=await fetch('/api/v1/listings/search?q='+q+'&limit=10',{headers:{Accept:'application/json'}}).then(async res=>{const d=await res.json();if(!res.ok)throw new Error(d.detail||`HTTP ${res.status}`);return d});
+    const [web,inventory]=await Promise.all([
+      fetch('/api/v1/listings/search?q='+q+'&limit=10',{headers:{Accept:'application/json'}}).then(async res=>{const d=await res.json();if(!res.ok)throw new Error(d.detail||`HTTP ${res.status}`);return d}),
+      // Company inventory: only units whose info poster was synced from Drive, so every card has a real photo.
+      fetch('/api/v1/search?q='+q+'&limit=6&web=false&channel=map&with_poster=true',{headers:{Accept:'application/json'}}).then(res=>res.ok?res.json():null).catch(()=>null)
+    ]);
     if(!alive(r))return;
-    const webList=(web.results||[]).filter(isResidentialListing).map((item,index)=>({id:index+1,kind:'web',ll:['address','street'].includes(item.coordinates?.precision)?mapPoint(item.coordinates.lat,item.coordinates.lon):null,coordinates:item.coordinates||null,price:item.price_text||'Giá chưa có trong tin',priceVnd:item.price_vnd,title:item.title,t:item.title,w:item.source_domain,d:item.source_domain,url:item.url,why:item.snippet||'',address:item.address,areaSqm:item.area_sqm,bedrooms:item.bedrooms,bathrooms:item.bathrooms,propertyType:item.property_type,images:propertyPhotos(item),criteriaMatch:item.criteria_match||'matched',locationEvidence:item.location_evidence,fetchedAt:item.saved_at||web.fetched_at,s:[item.source_domain,'Địa chỉ và tọa độ cấp căn'],m:1,searchRank:item.search_rank}));
+    const projects=new Map((inventory?.projects||[]).map(p=>[p.id,p]));
+    const unitList=(inventory?.units?.items||[]).filter(u=>isMediaPath(u.poster_url)).map((u,i)=>unitItem(u,i,projects));
+    const webList=(web.results||[]).filter(isResidentialListing).map((item,index)=>({id:unitList.length+index+1,kind:'web',ll:['address','street'].includes(item.coordinates?.precision)?mapPoint(item.coordinates.lat,item.coordinates.lon):null,coordinates:item.coordinates||null,price:item.price_text||'Giá chưa có trong tin',priceVnd:item.price_vnd,title:item.title,t:item.title,w:item.source_domain,d:item.source_domain,url:item.url,why:item.snippet||'',address:item.address,areaSqm:item.area_sqm,bedrooms:item.bedrooms,bathrooms:item.bathrooms,propertyType:item.property_type,images:propertyPhotos(item),criteriaMatch:item.criteria_match||'matched',locationEvidence:item.location_evidence,fetchedAt:item.saved_at||web.fetched_at,saved:String(item.id||'').startsWith('saved-'),matchScore:item.match_score,reasons:item.match_reasons||[],parcel:item.parcel||null,s:[item.source_domain,'Địa chỉ và tọa độ cấp căn'],m:1,searchRank:item.search_rank}));
     const strictCandidates=webList.filter(item=>item.criteriaMatch==='matched'&&propertyPhotos(item).length>0).slice(0,10);
     live('Đang kiểm tra ảnh căn nhà…');
     const photoChecks=await Promise.all(strictCandidates.map(hasLoadedPropertyPhoto));
     if(!alive(r))return;
-    LIST=strictCandidates.filter((item,index)=>photoChecks[index]);
+    LIST=[...unitList,...strictCandidates.filter((item,index)=>photoChecks[index])];
     drawPins();rail();
     const located=LIST.filter(hasMapLocation);
     const unlocated=LIST.length-located.length;
     if(LIST.length)$('rail').classList.add('on');
     const areaCenter=web.retrieval?.area_center||(web.retrieval?.map_center?.precision==='approximate'?web.retrieval.map_center:null);
-    const areaOverlay=unlocated?drawSearchArea(areaCenter,web.retrieval?.requested_area||state.housing.area||'',unlocated):null;
+    const areaOverlay=unlocated?(drawAreaBoundary(web.retrieval?.area_boundary,unlocated)||drawSearchArea(areaCenter,web.retrieval?.requested_area||state.housing.area||'',unlocated)):null;
     if(located.length){const bounds=L.latLngBounds(located.map(item=>item.ll));if(areaOverlay)bounds.extend(areaOverlay.circle.getBounds());map.flyToBounds(bounds,{paddingTopLeft:[36,44],paddingBottomRight:[36,innerWidth>820?148:210],maxZoom:areaOverlay?13:15,duration:1.2})}
     else if(areaOverlay)map.fitBounds(areaOverlay.circle.getBounds(),{padding:[48,48],maxZoom:areaOverlay.radius<=1400?13:11,animate:true});
+    const inventoryNote=unitList.length?'Kho công ty có <b>'+inventory.units.total.toLocaleString('vi-VN')+' căn</b> khớp kèm phiếu thông tin; đang hiện '+unitList.length+' căn đầu (nhãn <b>Kho công ty</b>).':'';
     const parts=LIST.length
       ?['Tìm được <b>'+LIST.length+' tin có ảnh đúng khu vực '+escapeHtml(web.retrieval?.requested_area||state.housing.area||'đang tìm')+'</b>. '+located.length+' căn có vị trí trên map; '+Math.min(3,LIST.length)+' gợi ý nổi bật.'+(LIST.length>located.length?' Mở mục “Tin chưa có tọa độ” trên map để xem nguồn và chi tiết các tin còn lại.':'')+' Bấm ghim hoặc thẻ để xem chi tiết, ảnh và tiện ích.'+(LIST.some(item=>item.coordinates?.precision==='street')?' Ghim ghi “gần đúng” là điểm tham chiếu theo đường, khoảng cách gần đúng.':'')]
       :['Chưa truy xuất được tin có ảnh đủ chứng cứ đúng khu vực <b>'+escapeHtml(web.retrieval?.requested_area||state.housing.area||searchQuery)+'</b>. Anh/chị có thể ghi thêm tỉnh/thành phố hoặc bổ sung địa chỉ cụ thể.'];
-    if(web.fallback_status==='postgres_random'&&LIST.length)parts.push(escapeHtml(web.fallback_message||'Đang gợi ý tin đã lưu trong kho dữ liệu cùng khu vực.'));
+    if(['postgres_random','web_plus_saved','saved_only'].includes(web.fallback_status)&&LIST.length)parts.push(escapeHtml(web.fallback_message||'Đang gợi ý tin đã lưu trong kho dữ liệu cùng khu vực.'));
     if(afterSearchMessage&&LIST.length)parts.push(escapeHtml(afterSearchMessage));
+    const withParcel=LIST.filter(item=>item.parcel?.properties?.parcel_no);
+    if(withParcel.length)parts.push('Có '+withParcel.length+' tin kèm sơ đồ thửa đọc từ ảnh sổ (nhãn <b>Địa chính</b>).');
+    if(inventoryNote)parts.unshift(inventoryNote);
     await ai(parts.join('<br>'),r,0);
-    chips(LIST.length?['Căn nào có giá thấp nhất?','Đổi khu vực']:['Thử khu vực khác','Đổi khu vực']);
+    chips(LIST.length?[...withParcel.slice(0,2).map(item=>'Xem thửa '+item.parcel.properties.parcel_no),'Căn nào có giá thấp nhất?','Đổi khu vực']:['Thử khu vực khác','Đổi khu vực']);
   }catch(error){if(alive(r)){const message=error instanceof TypeError&&/fetch/i.test(error.message)?'Không kết nối được máy chủ tìm nhà. Hãy thử lại sau khi dịch vụ hoạt động.':error.message;await ai(escapeHtml(message),r,0);chips(['Thử lại tìm nhà','Đổi khu vực'])}}
   finally{live(null)}
 }
@@ -546,11 +591,65 @@ async function sLearningAnswer(q,r){
     chips(['Ôn thi CCMG 10 câu','Thử hỏi lại']);
   }catch(error){if(alive(r)){await ai(`Chưa tra được đáp án trong ngân hàng CCMG: ${escapeHtml(error.message)}`,r,2);chips(['Ôn thi CCMG 10 câu','Thử hỏi lại'])}}
 }
+
+/* ---------- địa chính (thử nghiệm): thửa đất đọc từ ảnh sổ trong tin rao ---------- */
+var parcelLayer=L.layerGroup(),parcelOn=false,parcelTimer=null;
+function parcelPopup(p){const sur=p.method==='surveyed',url=safeListingUrl(p.url||''),img=safeListingUrl(p.source_image||'');
+  return '<div class="parcel-pop"><b>Thửa '+escapeHtml(p.parcel_no||'?')+' · Tờ '+escapeHtml(p.sheet_no||'?')+'</b><br><span class="tag'+(sur?' sur':'')+'">'+(sur?'THEO TOẠ ĐỘ TRÊN SỔ':'ƯỚC LƯỢNG')+'</span><br>'+
+  (p.area_m2?'Diện tích: <b>'+Number(p.area_m2).toLocaleString('vi-VN')+' m²</b><br>':'')+(p.price_text?'Giá rao: <b>'+escapeHtml(p.price_text)+'</b><br>':'')+(p.address?escapeHtml(p.address)+'<br>':'')+
+  (url?'<a href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">Mở tin trên '+escapeHtml(p.domain||'web')+' ↗</a>':'')+(img?' · <a href="'+escapeHtml(img)+'" target="_blank" rel="noopener noreferrer">Ảnh sổ ↗</a>':'')+
+  '<small>'+escapeHtml(p.note||'')+'</small></div>'}
+function edgeM(a,b){const k=Math.PI/180,lat=(a[0]+b[0])/2*k,s2=Math.sin(lat)**2,e2=0.00669437999014,A=6378137,m=A*(1-e2)/Math.pow(1-e2*s2,1.5),n=A/Math.sqrt(1-e2*s2)*Math.cos(lat);
+  const dy=(b[0]-a[0])*k*m,dx=(b[1]-a[1])*k*n;return {len:Math.hypot(dx,dy),dx,dy}}
+function parcelLabels(ring,p,sur){const c=ring.slice(0,-1).reduce((s,q)=>[s[0]+q[0]/(ring.length-1),s[1]+q[1]/(ring.length-1)],[0,0]);const d=sur?2:1,out=[],fmt=v=>v.toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d});
+  for(let i=0;i<ring.length-1;i++){const a=ring[i],b=ring[i+1],e=edgeM(a,b);if(e.len<0.5)continue;
+    let ang=-Math.atan2(e.dy,e.dx)*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
+    const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2],v=edgeM(c,mid),r=ang*Math.PI/180,out_=Math.sin(r)*v.dx+Math.cos(r)*v.dy>0;
+    out.push(L.marker(mid,{interactive:false,icon:L.divIcon({className:'pl-edge',iconSize:[0,0],html:'<span style="transform:translate(-50%,-50%) rotate('+ang.toFixed(1)+'deg) translateY('+(out_?-9:9)+'px)">'+(sur?'':'≈')+fmt(e.len)+'</span>'})}));
+    if(sur)out.push(L.marker(a,{interactive:false,icon:L.divIcon({className:'pl-vtx',iconSize:[0,0],html:'<span>'+(i+1)+'</span>'})}))}
+  out.push(L.marker(c,{interactive:false,icon:L.divIcon({className:'pl-mid',iconSize:[0,0],html:'<span><b>'+escapeHtml(p.parcel_no||'?')+'</b><i>'+(p.area_m2?Number(p.area_m2).toLocaleString('vi-VN'):'')+'</i></span>'})}));
+  return out}
+const parcelLabelLayer=L.layerGroup(),parcelPinLayer=L.layerGroup();
+function syncParcelLabels(){const z=map.getZoom(),show=parcelOn&&z>=17.5,pins=parcelOn&&z<16;if(show&&!map.hasLayer(parcelLabelLayer))parcelLabelLayer.addTo(map);if(!show&&map.hasLayer(parcelLabelLayer))map.removeLayer(parcelLabelLayer);if(pins&&!map.hasLayer(parcelPinLayer))parcelPinLayer.addTo(map);if(!pins&&map.hasLayer(parcelPinLayer))map.removeLayer(parcelPinLayer)}
+function parcelBounds(f){return L.latLngBounds(f.geometry.coordinates[0].map(([lng,lat])=>[lat,lng]))}
+function flyToParcel(f){map.flyToBounds(parcelBounds(f),{maxZoom:20.6,padding:[160,160],duration:1.2})}
+map.on('zoomend',syncParcelLabels);
+function drawParcels(fc){parcelLayer.clearLayers();parcelLabelLayer.clearLayers();parcelPinLayer.clearLayers();for(const f of fc.features||[]){const p=f.properties,sur=p.method==='surveyed';
+  const g=L.geoJSON(f,{style:()=>({color:basemap==='satellite'?(sur?'#F87171':'#FBBF24'):(sur?'#B91C1C':'#111827'),weight:basemap==='satellite'?2.5:1.6,dashArray:sur?null:'6 4',fillColor:sur?'#FCA5A5':'#FDE68A',fillOpacity:basemap==='satellite'?.25:.45})}).bindPopup(parcelPopup(p),{maxWidth:300});
+  g.bindTooltip('Thửa '+(p.parcel_no||'?')+' · '+(p.area_m2?Number(p.area_m2).toLocaleString('vi-VN')+' m²':''),{direction:'top',className:'parcel-label'});
+  parcelLayer.addLayer(g);const ring=f.geometry.coordinates[0].map(([lng,lat])=>[lat,lng]);parcelLabels(ring,p,sur).forEach(m=>parcelLabelLayer.addLayer(m));
+  const pin=L.marker(parcelBounds(f).getCenter(),{icon:L.divIcon({className:'parcel-pin'+(sur?' sur':''),html:'<b>Thửa '+escapeHtml(p.parcel_no||'?')+'</b><span>'+(p.area_m2?Number(p.area_m2).toLocaleString('vi-VN')+' m²':'')+'</span>',iconSize:null,iconAnchor:[0,0]})});pin.on('click',()=>flyToParcel(f));parcelPinLayer.addLayer(pin)}
+  syncParcelLabels();return fc.features||[]}
+async function loadParcels(all){const b=map.getBounds(),q=all?'':'?bbox='+[b.getWest(),b.getSouth(),b.getEast(),b.getNorth()].map(v=>v.toFixed(6)).join(',');
+  const res=await fetch('/api/v1/map/parcels'+q,{headers:{Accept:'application/json'}});const d=await res.json();if(!res.ok)throw new Error(d.error?.message||d.detail||'HTTP '+res.status);return drawParcels(d)}
+function setParcels(on){parcelOn=on;const t=$('parcelToggle');t.classList.toggle('on',on);t.setAttribute('aria-pressed',String(on));$('sheetTitle').classList.toggle('on',on);
+  if(on){if(basemap==='street')setBasemap('plan');parcelLayer.addTo(map);loadParcels().catch(e=>toast('Không tải được lớp địa chính: '+e.message))}else{if(basemap==='plan')setBasemap('street');map.removeLayer(parcelLayer);parcelLayer.clearLayers();parcelLabelLayer.clearLayers();parcelPinLayer.clearLayers();syncParcelLabels()}}
+$('parcelToggle').addEventListener('click',()=>setParcels(!parcelOn));
+map.on('moveend',()=>{if(!parcelOn)return;clearTimeout(parcelTimer);parcelTimer=setTimeout(()=>loadParcels().catch(()=>{}),350)});
+async function sParcel(r){live('đang tải lớp địa chính');let feats=[];
+  // Leave any selected listing: its nearby-amenity request would otherwise fly the map back when it returns.
+  state.focus=null;state.ctx=null;nearLayer.clearLayers();
+  try{if(!parcelOn){parcelOn=true;setParcels(true)}feats=await loadParcels(true)}catch(e){live(null);await ai('Không tải được lớp địa chính: '+escapeHtml(e.message),r);return}
+  live(null);if(!alive(r))return;
+  if(!feats.length){await ai('Chưa có thửa đất nào được đọc từ ảnh sổ trong tin rao. Lớp địa chính hiện chỉ có khi tin đăng kèm ảnh sổ rõ số tờ, số thửa.',r);return}
+  setBasemap('plan');const q=(lastQuestion||'').toLowerCase(),num=(q.match(/thửa\s*(?:số\s*)?(\d+)/)||[])[1];
+  const hit=feats.find(f=>num&&String(f.properties.parcel_no)===num)||feats.find(f=>{const a=(f.properties.address||'').toLowerCase();return a&&a.split(',').some(w=>{w=w.replace(/\(.*?\)/g,'').trim();return w.length>5&&q.includes(w)})});
+  if(hit||feats.length===1){const f=hit||feats[0],p=f.properties;flyToParcel(f);
+    await ai('Đây là <b>thửa '+escapeHtml(p.parcel_no||'?')+', tờ '+escapeHtml(p.sheet_no||'?')+'</b>'+(p.area_m2?' · '+Number(p.area_m2).toLocaleString('vi-VN')+' m²':'')+(p.address?' — '+escapeHtml(p.address):'')+'.<br>'+(p.method==='surveyed'?'Vẽ theo bảng toạ độ góc ranh in trên sổ (đủ các góc, nên độ dài cạnh và diện tích khớp sổ).':'Vị trí 1 góc thửa lấy từ toạ độ VN-2000 trên sổ; hình thửa ước lượng theo kích thước (nét đứt).')+'<br>Bấm vào thửa để mở tin gốc và ảnh sổ.',r);
+    chips(['Xem trên ảnh vệ tinh',...feats.filter(x=>x!==f).slice(0,2).map(x=>'Xem thửa '+x.properties.parcel_no),'Tắt lớp địa chính']);return}
+  map.flyToBounds(L.featureGroup(parcelLayer.getLayers()).getBounds(),{maxZoom:20.6,padding:[160,160],duration:1.2});
+  const lines=feats.slice(0,5).map(f=>{const p=f.properties;return '• <b>Thửa '+escapeHtml(p.parcel_no||'?')+', tờ '+escapeHtml(p.sheet_no||'?')+'</b>'+(p.area_m2?' · '+Number(p.area_m2).toLocaleString('vi-VN')+' m²':'')+(p.price_text?' · '+escapeHtml(p.price_text):'')+(p.address?'<br>&nbsp;&nbsp;'+escapeHtml(p.address):'')+'<br>&nbsp;&nbsp;'+(p.method==='surveyed'?'Vẽ theo toạ độ góc ranh in trên sổ.':'Vị trí 1 góc thửa lấy từ toạ độ VN-2000 trên sổ; hình thửa ước lượng theo kích thước (nét đứt).')}).join('<br>');
+  await ai('Em đã bật lớp <b>Địa chính (thử nghiệm)</b> và chỉ trên bản đồ '+feats.length+' thửa đất đọc được từ ảnh sổ trong tin rao (kèm độ dài từng cạnh; bấm <b>Vệ tinh</b> để đối chiếu với ảnh thật):<br>'+lines+'<br><br>Lưu ý: đây là thông tin đọc từ ảnh người bán đăng, chưa đối chiếu cơ quan đăng ký đất đai. Bấm vào thửa để mở tin gốc và ảnh sổ.',r);
+  chips([...feats.slice(0,3).map(x=>'Xem thửa '+x.properties.parcel_no),'Tắt lớp địa chính'])}
+
 function route(q){const s=q.toLowerCase();
   if(isStudyExit(q)){activeLearningSession=null;return async r=>{await ai('Đã dừng phần ôn thi. Anh/chị có thể tiếp tục hỏi đáp trong khung chat hoặc chuyển sang tìm nhà bất cứ lúc nào.',r);if(alive(r))chips(['Ôn thi CCMG 10 câu','Hỏi pháp lý nhà ở','Tìm nhà phù hợp'])}}
   const startsQuiz=/ôn thi|thi thử|đề thi|trắc nghiệm|bắt đầu|10 câu|50 câu/.test(s);
   if(projectFaqQuestion(q))return async r=>{await askBackend(q,r);if(alive(r))chips(['Hỏi thêm về dự án','Tìm căn trong dự án','Ôn thi CCMG'])};
   if(/ccmg|chứng chỉ|ôn thi|môi giới|đề thi|thi thử/.test(s))return async r=>sStudy(q,r);
+  if(/(xem|đối chiếu).*(ảnh )?vệ tinh/.test(s)&&parcelOn)return async r=>{setBasemap('satellite');await ai('Đã chuyển sang ảnh vệ tinh để đối chiếu hình thửa với thực địa. Bấm <b>Địa chính</b> hai lần hoặc 2D để quay lại nền bản vẽ.',r)};
+  if(/tắt (lớp )?địa chính/.test(s))return async r=>{setParcels(false);await ai('Đã tắt lớp địa chính.',r)};
+  if(/địa chính|thửa đất|số thửa|thửa \d+|tờ bản đồ|ranh (đất|thửa)/.test(s))return sParcel;
   if(isLegalIntent(q)&&!isExplicitHousingSearch(q))return sLegal;
   if(state.searched&&(/tất cả tiện ích|các tiện ích|tìm thêm tiện ích|tiện ích (quanh|xung quanh|gần)/.test(s)))return sNearbyAll;
   if(state.searched&&/\b(chỉ đường|đường tới|đường đi|đi bộ|lái xe|gần nhất|bệnh viện|trường học|trường cấp|mầm non|chợ|siêu thị)\b/.test(s))return sNearby;
@@ -678,3 +777,4 @@ $('api-close').addEventListener('click',()=>{$('api-tools').classList.remove('op
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();$('sidebar-new-chat').click()}});
 setUploadSidebar(innerWidth>820);
 $('dIn').addEventListener('focus',()=>{if($('dock').classList.contains('min')){state.autoMin=false;dockMin(false)}});
+

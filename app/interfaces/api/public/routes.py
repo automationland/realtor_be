@@ -44,8 +44,9 @@ def search(
     web: bool = True,
     include_sold: bool = False,
     channel: str | None = None,
+    with_poster: bool = False,
 ):
-    return svc.search(q, limit, offset, include_sold, web, channel)
+    return svc.search(q, limit, offset, include_sold, web, channel, with_poster)
 
 
 @router.get('/units', response_model=schemas.UnitPage)
@@ -209,17 +210,28 @@ def point_route(
     return r
 
 
+def _bbox(bbox: str | None) -> tuple[float, float, float, float] | None:
+    if not bbox:
+        return None
+    try:
+        parts = tuple(float(x) for x in bbox.split(','))
+    except ValueError:
+        parts = ()
+    if len(parts) != 4:
+        raise HTTPException(
+            422, detail={'code': 'invalid_param', 'message': 'bbox = lng1,lat1,lng2,lat2', 'field': 'bbox'}
+        )
+    return parts
+
+
 @router.get('/map/projects', response_model=schemas.FeatureCollection)
 def map_projects(svc: Service, bbox: str | None = None):
-    box = None
-    if bbox:
-        try:
-            parts = tuple(float(x) for x in bbox.split(','))
-        except ValueError:
-            parts = ()
-        if len(parts) != 4:
-            raise HTTPException(
-                422, detail={'code': 'invalid_param', 'message': 'bbox = lng1,lat1,lng2,lat2', 'field': 'bbox'}
-            )
-        box = parts
-    return svc.map_projects(box)
+    return svc.map_projects(_bbox(bbox))
+
+
+@router.get('/map/parcels', response_model=schemas.FeatureCollection)
+def map_parcels(bbox: str | None = None):
+    """Land parcels drawn from certificate photos in web listings (surveyed corners or estimates)."""
+    from app.application.housing.parcels import map_parcels as load
+
+    return load(SqlUnitOfWork, _bbox(bbox))

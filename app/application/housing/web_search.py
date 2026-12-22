@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 from app.domain.housing.location import (
     area_matches,
     extract_requested_area,
+    known_places_area,
     listing_location_evidence,
     location_parts,
     normalize_location,
@@ -39,8 +40,7 @@ class ListingEnricherPort(Protocol):
 
 _PRICE_RE = re.compile(r'(?<!\w)(\d+(?:[.,]\d+)?)\s*(tỷ|tỉ|ty|triệu|tr)\b', re.IGNORECASE)
 _PRICE_RANGE_RE = re.compile(
-    r'(?<!\w)(\d+(?:[.,]\d+)?)\s*(?:-|–|—|đến|tới)\s*'
-    r'(\d+(?:[.,]\d+)?)\s*(tỷ|tỉ|ty|triệu|tr)\b',
+    r'(?<!\w)(\d+(?:[.,]\d+)?)\s*(?:-|–|—|đến|tới)\s*' r'(\d+(?:[.,]\d+)?)\s*(tỷ|tỉ|ty|triệu|tr)\b',
     re.IGNORECASE,
 )
 _PRICE_CEILING_RE = re.compile(
@@ -154,6 +154,7 @@ def _requested_property_type(query: str) -> str | None:
         _HOUSE_RE.search(intent)
         or re.search(r'\bnhà\s+(?:riêng|phố|đất)\b', intent, re.IGNORECASE)
         or re.search(r'\b(?:tim|mua|ban)\s+nha\b', _fold_text(intent))
+        or re.match(r'\s*nhà\b', intent, re.IGNORECASE)
     ):
         return 'house'
     return None
@@ -174,6 +175,12 @@ def _matches_property_type(source: dict[str, object], requested_type: str | None
     if requested_type == 'apartment':
         return title_apartment and not title_house
     return title_house and not title_apartment
+
+
+def _format_vnd(amount: int) -> str:
+    if amount >= 1_000_000_000:
+        return f'{amount / 1_000_000_000:g} tỷ'.replace('.', ',')
+    return f'{amount / 1_000_000:g} triệu'.replace('.', ',')
 
 
 def _amount_vnd(amount: str, unit: str) -> int:
@@ -291,12 +298,15 @@ def _criteria_match(
         # A stated budget is a ceiling with modest flexibility for “tầm/khoảng”
         # searches. It must never return a much more expensive listing as a match.
         target_limit = target + target * 15 // 100
+        # “Tầm 4 tỷ” means roughly that price: far cheaper listings are another segment, or a rent,
+        # a deposit or a price per m² read from the text.
+        target_floor = target * 6 // 10
         if price_vnd is not None:
-            if price_vnd > target_limit:
+            if price_vnd > target_limit or price_vnd < target_floor:
                 return None
         elif price_range is not None:
             low, high = price_range
-            if low > target_limit:
+            if low > target_limit or high < target_floor:
                 return None
             if high > target_limit:
                 matched = False
@@ -328,8 +338,7 @@ def _listing_address(text: str) -> str | None:
     if explicit:
         return f'{explicit["number"]} {explicit["street"]}{explicit["city"]}'.strip(' ,.;')
     labelled_street = re.search(
-        r'\bđịa chỉ\s*:\s*((?:đường|phố|đ\.)\s+[^;|]{2,160}?'
-        r'\b(?:Hà Nội|Hồ Chí Minh|Đà Nẵng|Hải Phòng|Cần Thơ)\b)',
+        r'\bđịa chỉ\s*:\s*((?:đường|phố|đ\.)\s+[^;|]{2,160}?' r'\b(?:Hà Nội|Hồ Chí Minh|Đà Nẵng|Hải Phòng|Cần Thơ)\b)',
         plain,
         re.IGNORECASE,
     )
@@ -399,6 +408,62 @@ def _listing_address(text: str) -> str | None:
     return None
 
 
+_CARD_LEVELS = {
+    'q': 'Quận',
+    'h': 'Huyện',
+    'tx': 'Thị xã',
+    'tp': 'Thành phố',
+    'p': 'Phường',
+    'x': 'Xã',
+    'tt': 'Thị trấn',
+}
+_CARD_LOCATION_RE = re.compile(
+    r'(?<![\w.])(Q|H|TX|TP)\.\s*([^()·|\n]+?)\s*(?:\((P|X|TT)\.\s*([^)]+?)(?:\s+mới)?\))?\s*(?:Đăng|·|$)',
+    re.IGNORECASE,
+)
+_TITLE_STREET_RE = re.compile(
+    r'\b(đường|kiệt|hẻm|ngõ|ngách|phố)\s+((?:[^\s,;.|–-]+)(?:\s+[^\s,;.|–-]+){0,4})', re.IGNORECASE
+)
+
+
+def _title_street(title: str) -> str | None:
+    """First street name in a title: capitalised words after a road word ("kiệt Hoàng Diệu" -> "Hoàng Diệu").
+    Alley numbers ("ngõ 23") are skipped; numbered roads ("đường 3/2", "đường số 25") are kept."""
+    for m in _TITLE_STREET_RE.finditer(title):
+        keyword, words = m.group(1).casefold(), m.group(2).split()
+        if words and words[0].casefold() == 'số' and keyword in {'đường', 'phố'} and len(words) > 1:
+            words = ['số', words[1]]
+        elif words and words[0][0].isdigit():
+            if keyword not in {'đường', 'phố'}:
+                continue
+            words = words[:1]
+        else:
+            name = []
+            for word in words:
+                if not word[0].isupper():
+                    break
+                name.append(word)
+            words = name
+        if words:
+            return ' '.join(words)
+    return None
+
+
+def _card_location_address(title: str, snippet: str) -> str | None:
+    """Street from the title plus district/ward from a catalog card ("Q. Hải Châu (P. Hòa Cường mới)").
+
+    Only names printed in the listing are used; without a house number this is a street-level reference."""
+    card = _CARD_LOCATION_RE.search(snippet)
+    street = _title_street(title)
+    if not card or not street:
+        return None
+    parts = [f'Đường {street}']
+    if card.group(3) and card.group(4):
+        parts.append(f'{_CARD_LEVELS[card.group(3).lower()]} {card.group(4).strip()}')
+    parts.append(f'{_CARD_LEVELS[card.group(1).lower()]} {card.group(2).strip()}')
+    return ', '.join(parts)
+
+
 def _fold_text(value: str) -> str:
     folded = unicodedata.normalize('NFD', value.casefold())
     return ''.join(char for char in folded if unicodedata.category(char) != 'Mn').replace('đ', 'd')
@@ -420,7 +485,9 @@ def _requested_area(query: str) -> str:
         query,
         re.IGNORECASE,
     )
-    return district_match.group(1).strip() if district_match else ''
+    if district_match:
+        return district_match.group(1).strip()
+    return known_places_area(query)
 
 
 _HCMC_DISTRICTS = {
@@ -619,6 +686,10 @@ class HousingWebSearch:
             price_text = str(result.get('price_text') or price_text) if result.get('price_text') or price_text else None
             if isinstance(result.get('price_vnd'), int):
                 price_vnd = result['price_vnd']
+                if not result.get('price_text'):
+                    # Catalog snippets start with the category headline ("giá 3 - 5 tỷ"); the page price wins.
+                    price_text = _format_vnd(price_vnd)
+                    price_range = None
             bedrooms = result.get('bedrooms')
             if not isinstance(bedrooms, int):
                 bedrooms = text_bedrooms
@@ -627,6 +698,7 @@ class HousingWebSearch:
             address = (
                 str(result.get('address') or '').strip()
                 or _listing_address(f'{title} {snippet} {source_snippet}')
+                or _card_location_address(title, f'{snippet} {source_snippet}')
                 or ''
             )
             extracted_address = _listing_address(f'{title} {snippet} {source_snippet}')
@@ -748,7 +820,9 @@ class HousingWebSearch:
             discovery_area = re.sub(r'^(?:tỉnh|tinh|thành phố|thanh pho|tp\.?)\s+', '', discovery_area, flags=re.I)
             if len(location_parts(discovery_area)) > 1:
                 discovery_area = parts[-1]
-            fallback_query = f'Bán {search_type} {discovery_area}{budget_text}'
+            # Budgets are filtered locally. Price phrases in the query make the allowlisted search return
+            # nothing for smaller cities (Nha Trang, Hải Phòng), so the broader pass searches without them.
+            fallback_query = f'Bán {search_type} {discovery_area}'
             if discovery_area and normalize_location(fallback_query) != normalize_location(provider_query):
                 attempted_queries.append(fallback_query)
                 try:
@@ -773,6 +847,39 @@ class HousingWebSearch:
                     )
                 except (SearchUnavailable, SearchNotConfigured) as exc:
                     retrieval_errors.append(type(exc).__name__)
+        usable = sum(
+            bool(item['location_evidence'] and item['images'] and item['criteria_match'] == 'matched')
+            for item in listings
+        )
+        reader = getattr(self._search_provider, 'category_listings', None)
+        if area and usable < requested and reader is not None:
+            # The search index can hold no card text for a province while the portal's own category page
+            # lists many houses (Lạng Sơn). Read that page once and apply the same checks to its cards.
+            attempted_queries.append(f'danh mục: {area}')
+            try:
+                category = await reader(
+                    area,
+                    requested_type,
+                    limit=20,
+                    price_vnd=budget if isinstance(budget, int) else ceiling if isinstance(ceiling, int) else None,
+                )
+            except (SearchUnavailable, SearchNotConfigured) as exc:
+                retrieval_errors.append(type(exc).__name__)
+                category = []
+            raw_count += len(category)
+            seen = {str(item.get('url')) for item in listings}
+            category = [
+                item
+                for item in category
+                if str(item.get('url')) not in seen
+                and _is_residential_listing(item)
+                and _matches_property_type(item, requested_type)
+            ]
+            listings.extend(
+                await asyncio.gather(
+                    *(build_listing(index, item) for index, item in enumerate(category, start=len(listings) + 1))
+                )
+            )
         excluded = {
             'location_unconfirmed': sum(item['location_evidence'] is None for item in listings),
             'criteria_mismatch': sum(item['criteria_match'] != 'matched' for item in listings),

@@ -228,3 +228,52 @@ class NominatimPoiSource:
 nominatim_geocoder = NominatimGeocoder()
 nominatim_street_geocoder = NominatimStreetGeocoder()
 nominatim_poi_source = NominatimPoiSource()
+
+
+_BOUNDARY_CACHE: dict[str, dict | None] = {}
+
+
+def _boundary_lookup(area: str) -> dict | None:
+    """Administrative boundary whose own name matches the first part of `area`, simplified for the map."""
+    first = strip_accents(area.split(',')[0]).casefold()
+    first = re.sub(r'^(?:quan|huyen|phuong|xa|tinh|thanh pho|tp\.?|thi xa|thi tran)\s+', '', first).strip()
+    results = _nominatim_get(
+        {
+            'q': f'{area}, Việt Nam',
+            'format': 'jsonv2',
+            'limit': 5,
+            'countrycodes': 'vn',
+            'polygon_geojson': 1,
+            'polygon_threshold': 0.0005,
+        }
+    )
+    for result in results:
+        geometry = result.get('geojson') or {}
+        if result.get('category') != 'boundary' or result.get('type') != 'administrative':
+            continue
+        if geometry.get('type') not in {'Polygon', 'MultiPolygon'}:
+            continue
+        name = str(result.get('name') or str(result.get('display_name') or '').split(',')[0])
+        if first and first not in strip_accents(name).casefold():
+            continue
+        return {
+            'name': str(result.get('display_name') or name).split(',')[0].strip(),
+            'display_name': str(result.get('display_name') or '')[:300],
+            'level': result.get('addresstype'),
+            'geojson': geometry,
+        }
+    return None
+
+
+async def area_boundary(area: str) -> dict | None:
+    """Cached boundary polygon for a requested area; None when OSM has no matching administrative unit."""
+    key = area.casefold().strip()
+    if not key:
+        return None
+    if key not in _BOUNDARY_CACHE:
+        try:
+            _BOUNDARY_CACHE[key] = await asyncio.to_thread(_boundary_lookup, area)
+        except Exception as exc:
+            log.warning('boundary lookup failed for %s: %s', area, exc)
+            return None
+    return _BOUNDARY_CACHE[key]

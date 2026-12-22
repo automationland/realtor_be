@@ -1,4 +1,4 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#09090F"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237657ff'/%3E%3Cpath d='M10 30 32 12l22 18v22H38V37H26v15H10z' fill='white'/%3C/svg%3E"><title>Realtor AI · Tìm nhà cùng AI</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link rel="stylesheet" href="/ui/styles.css?v=unlocated-area-zone-20261218-2"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script><script src="/ui/app.js?v=unlocated-area-zone-20261218-2" defer></script></head><body>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#09090F"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237657ff'/%3E%3Cpath d='M10 30 32 12l22 18v22H38V37H26v15H10z' fill='white'/%3C/svg%3E"><title>Realtor AI · Tìm nhà cùng AI</title><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><link rel="stylesheet" href="/ui/styles.css?v=search-flow-20261219d"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script><script src="/ui/app.js?v=search-flow-20261219d" defer></script></head><body>
 <div class="nav"><button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-controls="upload-sidebar" aria-expanded="true" aria-label="Thu gọn thanh bên">‹</button><div class="logo"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/></svg></div>
   <div class="brand"><b>Realtor</b><small>Tìm nhà cùng AI</small></div>
   <div class="r"><button class="btn sec" id="reset">↺ Làm lại</button></div></div>
@@ -23,7 +23,7 @@
 </aside>
 <div class="stage" id="stage">
   <div id="map"></div>
-  <div class="basemap-picker" id="basemap-picker" role="group" aria-label="Chọn kiểu bản đồ"><button type="button" data-basemap="street" class="on" aria-pressed="true">2D</button><button type="button" data-basemap="satellite" aria-pressed="false">Vệ tinh</button></div>
+  <div class="basemap-picker" id="basemap-picker" role="group" aria-label="Chọn kiểu bản đồ"><button type="button" data-basemap="street" class="on" aria-pressed="true">2D</button><button type="button" data-basemap="satellite" aria-pressed="false">Vệ tinh</button><button type="button" id="parcelToggle" class="parcel-toggle" aria-pressed="false" title="Thửa đất đọc từ ảnh sổ trong tin rao (thử nghiệm)">Địa chính</button></div>
   <div class="hero" id="hero"><h1>Anh/chị muốn tìm nhà thế nào?</h1><p>Cứ hỏi như hỏi người quen. Em tìm, chỉ trên bản đồ và giải thích luôn.</p>
     <form class="bigin" id="heroForm"><input id="heroIn" placeholder="Ví dụ: Nhà Bình Tân tầm 7 tỷ, hẻm xe hơi, 4 phòng ngủ" autocomplete="off">
       <button type="button" class="ib m" id="heroMic" title="Nói"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg></button>
@@ -37,7 +37,7 @@
   <div class="rail" id="rail"><div class="rtabs" id="rtabs"></div><div class="cards" id="cards"></div></div>
   <div class="sheet" id="sheet"></div>
   <div class="mode" id="mode"><button data-m="base">Bản đồ thường</button><button data-m="dc" class="on">Địa chính</button><button data-m="qh">Quy hoạch</button></div>
-  <div class="sheetTitle" id="sheetTitle"><b>ĐỊA CHÍNH</b><br>Chưa kết nối nguồn địa chính chính thức.</div>
+  <div class="sheetTitle" id="sheetTitle"><b>ĐỊA CHÍNH · THỬ NGHIỆM</b><br>Thửa đất đọc từ ảnh sổ trong tin rao, chưa phải dữ liệu chính thức.<br><span class="pl-key est"></span> ước lượng &nbsp; <span class="pl-key sur"></span> theo toạ độ trên sổ</div>
   <div class="legend" id="legend"><b style="color:#fff">Quy hoạch</b><br>Chưa kết nối dữ liệu quy hoạch chính thức.</div>
 
   <div class="dock" id="dock"><div class="dh"><b>Trợ lý AI</b><span class="live" id="dlive" style="display:none"><i></i><span id="dliveT">đang chỉ trên bản đồ</span></span><button class="x" id="dmin" title="Thu nhỏ">▾</button></div>

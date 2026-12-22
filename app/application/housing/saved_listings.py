@@ -2,9 +2,11 @@
 
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 from app.application.housing.web_search import (
     _criteria_match,
+    _format_vnd,
     _has_numbered_street_address,
     _is_residential_listing,
     _listing_facts,
@@ -38,13 +40,15 @@ class SavedListingFallback:
     def __init__(self, uow_factory: Callable[[], UnitOfWork]):
         self.uow_factory = uow_factory
 
-    def for_area(self, area: str, query: str, limit: int = 2) -> list[dict]:
-        """Return at most two random, unexpired listings with evidence for this area."""
+    def for_area(self, area: str, query: str, limit: int = 2, exclude_urls: set[str] | None = None) -> list[dict]:
+        """Return up to `limit` unexpired saved listings that pass the same area, type, price and photo checks
+        as live web results. Listings with a house-level pin come first, then the most recently fetched."""
         if not area.strip():
             return []
-        requested = min(max(int(limit), 0), 2)
+        requested = min(max(int(limit), 0), 10)
         if not requested:
             return []
+        exclude = exclude_urls or set()
         with self.uow_factory() as uow:
             candidates = uow.web_listings.random_candidates_for_area(_area_search_terms(area), 250)
 
@@ -56,6 +60,8 @@ class SavedListingFallback:
             snippet = str(row.get('snippet') or '')
             address = str(row.get('address') or '')
             url = str(row.get('url') or '')
+            if url in exclude:
+                continue
             source = {'title': title, 'snippet': snippet, 'property_type': row.get('category')}
             evidence = listing_location_evidence(area, address, title, snippet, url)
             if (
@@ -77,14 +83,16 @@ class SavedListingFallback:
             location = row.get('location') or {}
             if (
                 location.get('source') == 'geocode'
-                and _has_numbered_street_address(address)
+                and address
                 and location.get('lat') is not None
                 and location.get('lng') is not None
             ):
+                # A geocoded street without a house number is kept as a street-level reference,
+                # the same precision the live search gives it.
                 coordinates = {
                     'lat': float(location['lat']),
                     'lon': float(location['lng']),
-                    'precision': 'address',
+                    'precision': 'address' if _has_numbered_street_address(address) else 'street',
                     'display_name': address,
                 }
             results.append(
@@ -94,8 +102,10 @@ class SavedListingFallback:
                     'url': url,
                     'snippet': snippet,
                     'source_domain': str(row.get('domain') or ''),
-                    'search_rank': len(results) + 1,
-                    'price_text': row.get('price_text') or facts[0],
+                    'search_rank': 0,
+                    'price_text': _format_vnd(price_vnd)
+                    if isinstance(price_vnd, int)
+                    else (row.get('price_text') or facts[0]),
                     'price_vnd': price_vnd,
                     'bedrooms': bedrooms,
                     'area_sqm': row.get('area_m2'),
@@ -108,6 +118,11 @@ class SavedListingFallback:
                     'saved_at': row.get('fetched_at'),
                 }
             )
-            if len(results) >= requested:
-                break
+        results.sort(
+            key=lambda item: (item['coordinates'] is not None, item['saved_at'] or datetime.min.replace(tzinfo=UTC)),
+            reverse=True,
+        )
+        results = results[:requested]
+        for rank, item in enumerate(results, start=1):
+            item['search_rank'] = rank
         return results

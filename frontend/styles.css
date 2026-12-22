@@ -562,3 +562,37 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .photo-status{height:32px;margin:4px 12px;font-size:12px;color:#ddd}
 .photo-canvas button[hidden]{display:none}
 @media(max-width:820px){.data-page{padding:24px 18px}.data-page .api-grid{grid-template-columns:1fr}}
+/* Land parcels read from certificate photos (thử nghiệm) */
+.basemap-picker .parcel-toggle{margin-left:4px;border-left:1px solid #3a4657;padding-left:10px}
+.basemap-picker .parcel-toggle.on{background:#B45309;color:#fff}
+.pl-key{display:inline-block;width:14px;height:9px;vertical-align:middle;border:2px solid #F59E0B;background:rgba(245,158,11,.25)}
+.pl-key.est{border-style:dashed}.pl-key.sur{border-color:#DC2626;background:rgba(220,38,38,.25)}
+.parcel-label{background:rgba(17,17,17,.82);color:#FDE68A;border:0;border-radius:6px;font-size:11px;font-weight:700;padding:2px 6px;box-shadow:none}
+.parcel-label:before{display:none}
+.parcel-pop{font-size:12.5px;line-height:1.5;min-width:230px}
+.parcel-pop b{font-size:13px}.parcel-pop .tag{display:inline-block;font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 6px;margin:3px 0;background:#FEF3C7;color:#92400E}
+.parcel-pop .tag.sur{background:#FEE2E2;color:#991B1B}.parcel-pop small{color:#555;display:block;margin-top:4px}
+.parcel-pop a{color:#1D4ED8}
+/* cadastral-sheet style labels: edge lengths, corner numbers, parcel no / area */
+.pl-edge span,.pl-vtx span,.pl-mid span{position:absolute;left:0;top:0;white-space:nowrap;pointer-events:none;font-family:"Times New Roman",serif}
+.pl-edge span{font-size:11.5px;color:#111;font-weight:700;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff;transform-origin:center}
+.pl-vtx span{transform:translate(-50%,-50%);font-size:10px;color:#B91C1C;font-weight:700;background:#fff;border:1px solid #B91C1C;border-radius:50%;width:15px;height:15px;line-height:13px;text-align:center}
+.pl-mid span{transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;line-height:1.05;color:#111;text-shadow:0 0 2px #fff,0 0 3px #fff}
+.pl-mid b{font-size:15px;border-bottom:1px solid #111;padding:0 3px}.pl-mid i{font-style:normal;font-size:12px;padding-top:1px}
+#map.plan-map .leaflet-tile-pane{filter:grayscale(1) contrast(.55) brightness(1.25)}
+.parcel-pin{background:#fff;border:1.5px solid #111827;border-radius:6px;padding:3px 7px;font:12px/1.25 system-ui,sans-serif;color:#111827;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.18);transform:translate(-50%,-50%);cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.parcel-pin.sur{border-color:#B91C1C;color:#7F1D1D}
+.parcel-pin span{font-size:11px;opacity:.8}
+.saved-tag{margin-left:auto;flex:none;font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;background:#FEF3C7;color:#92400E;border:1px solid #FCD34D}
+/* ranked listing rail: the best three first, the rest after a label */
+.rgroup-label{flex:0 0 auto;align-self:stretch;writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:center;padding:6px 3px;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#FDE68A;background:rgba(17,17,17,.9);border:1px solid #3f3f3f;border-radius:8px}
+.rgroup-label.more{color:#cbd5e1}
+.rc.web.more{opacity:.86;border-left-color:#6b7280}
+.rc.web.more:hover{opacity:1}
+.rc .rwhy{display:block;font-size:11px;line-height:1.3;color:#e5e7eb;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rc .rscore{font-style:normal;color:#fff;font-weight:700}
+.parcel-tag{margin-left:4px;flex:none;font-size:10px;font-weight:700;padding:1px 7px;border-radius:99px;background:#FFEDD5;color:#9A3412;border:1px solid #FDBA74}
+/* cadastral legend sits on the map, not over the chat, in the split housing layout */
+@media(min-width:821px){.stage.housing-mode .sheetTitle{left:calc(50% + 16px);top:16px}}
+@media(max-width:820px){.stage.housing-mode .sheetTitle{top:10px;left:10px;max-width:60vw}}
+.cards>.rgroup-label{scroll-snap-align:start}

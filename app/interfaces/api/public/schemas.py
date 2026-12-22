@@ -37,6 +37,8 @@ class Unit(BaseModel):
     policy: str | None
     doc_link: str | None
     source: str
+    # The unit's info poster (code, prices, layout) from its Drive folder, served by /api/v1/media.
+    poster_url: str | None = None
     updated_at: datetime
 
 

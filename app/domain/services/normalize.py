@@ -130,6 +130,18 @@ def excel_datetime(v) -> datetime | None:
     try:
         return (datetime(1899, 12, 30) + timedelta(days=float(v))).replace(tzinfo=_VN_TZ)
     except (TypeError, ValueError):
+        pass
+    # Text dates in the report: "06/12/2026", "06/12/2026 10:15", "2026-12-06 10:15:00".
+    m = re.search(r'(\d{1,2})/(\d{1,2})/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?', str(v)) or re.search(
+        r'(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?', str(v)
+    )
+    if not m:
+        return None
+    a, b, c, hh, mm = m.groups()
+    year, month, day = (int(a), int(b), int(c)) if len(a) == 4 else (int(c), int(b), int(a))
+    try:
+        return datetime(year, month, day, int(hh or 0), int(mm or 0), tzinfo=_VN_TZ)
+    except ValueError:
         return None
 
 

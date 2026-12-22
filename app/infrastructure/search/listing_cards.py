@@ -31,6 +31,58 @@ def original_photo(url: str) -> str:
     return url
 
 
+_INLINE_CARD_RE = re.compile(
+    r'\[!\[[^\]]*\]\((https://file\d\.batdongsan\.com\.vn/[^\s)]+)\)\s*\d*\s*(?:!\[[^\]]*\]\([^\s)]+\)\s*)*###\s+([^\]]+?)\]'
+    r'\((https://batdongsan\.com\.vn/[^\s)]+)(?:\s+"[^"]*")?\)'
+)
+_CARD_FACTS_RE = re.compile(r'^(.+?)\s+((?:\d+(?:[.,]\d+)?\s*(?:tỷ|triệu)|(?:Giá\s+)?thỏa thuận)\s*·.*)$', re.I | re.S)
+
+
+def inline_listing_cards(markdown: str, page_url: str) -> list[dict[str, object]]:
+    """Parse a category page whose cards are one link each: photo, ``### title``, price · area, place.
+
+    This is how Tavily Extract returns batdongsan.com.vn category pages. Only the card's own photo is used.
+    """
+    if (urlsplit(page_url).hostname or '').lower().removeprefix('www.') != 'batdongsan.com.vn':
+        return []
+    scope = re.search(r'^#\s+([^\n]+)', markdown, re.MULTILINE)
+    scope_text = _without_price_band(scope.group(1)) if scope else ''
+    cards: list[dict[str, object]] = []
+    seen: set[str] = set()
+    for photo_url, text, url in _INLINE_CARD_RE.findall(markdown):
+        if not is_listing_url(url) or url in seen:
+            continue
+        text = ' '.join(text.split())
+        parts = _CARD_FACTS_RE.match(text)
+        title, facts = (parts.group(1), parts.group(2)) if parts else (text, '')
+        photo = _https_url(photo_url, page_url)
+        if not photo:
+            continue
+        seen.add(url)
+        cards.append(
+            {
+                'title': title.strip(' -'),
+                'url': url,
+                'snippet': '. '.join(part for part in (scope_text, facts) if part),
+                'source_domain': 'batdongsan.com.vn',
+                'context_source_url': page_url,
+                'images': [original_photo(photo)],
+            }
+        )
+        if len(cards) >= 20:
+            break
+    return cards
+
+
+def _without_price_band(headline: str) -> str:
+    return re.sub(
+        r'\s*(?:giá\s+)?(?:từ\s+)?\d+(?:[.,]\d+)?\s*(?:tỷ|triệu)?\s*(?:-|–|đến)\s*\d+(?:[.,]\d+)?\s*(?:tỷ|triệu)',
+        '',
+        headline,
+        flags=re.I,
+    ).strip()
+
+
 def listing_cards(markdown: str, page_url: str) -> list[dict[str, object]]:
     """Parse the portal's link -> heading -> photos layout, bounded per card.
 
@@ -45,6 +97,9 @@ def listing_cards(markdown: str, page_url: str) -> list[dict[str, object]]:
         if is_listing_url(match.group(2)) and urlsplit(match.group(2)).hostname == urlsplit(page_url).hostname
     ]
     scope = re.search(r'^#\s+([^\n]+)', markdown, re.MULTILINE)
+    # The page headline names the area ("Mua Bán nhà riêng Hà Nội giá 3 - 5 tỷ"). Keep the area as location
+    # evidence, but drop the category price band so it is not read as every card's price.
+    scope_text = _without_price_band(scope.group(1)) if scope else ''
     cards: list[dict[str, object]] = []
     for index, link in enumerate(links[:20]):
         end = links[index + 1].start() if index + 1 < len(links) else len(markdown)
@@ -71,7 +126,7 @@ def listing_cards(markdown: str, page_url: str) -> list[dict[str, object]]:
             {
                 'title': heading.group(1).strip(),
                 'url': link.group(2),
-                'snippet': ((scope.group(1) + '. ') if scope else '') + link.group(1).strip(),
+                'snippet': ((scope_text + '. ') if scope_text else '') + link.group(1).strip(),
                 'source_domain': 'batdongsan.com.vn',
                 'context_source_url': page_url,
                 'images': photos[:8],

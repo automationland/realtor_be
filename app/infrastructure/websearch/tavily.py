@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 from app.domain.entities import WebHit
 
 _URL = 'https://api.tavily.com/search'
+_EXTRACT_URL = 'https://api.tavily.com/extract'
 
 
 class TavilySearch:
@@ -59,6 +60,26 @@ class TavilySearch:
         # Query-wide image results are not reliably associated with an individual
         # listing; only retain images supplied with that listing result.
         return hits
+
+    def extract(self, urls: list[str]) -> dict[str, str]:
+        """Page markdown fetched by Tavily, for pages whose search result came without content.
+
+        Returns {requested url: markdown}; pages Tavily could not fetch are left out."""
+        if not urls:
+            return {}
+        body = json.dumps({'urls': urls, 'extract_depth': 'advanced', 'format': 'markdown'}).encode()
+        req = urllib.request.Request(
+            _EXTRACT_URL,
+            data=body,
+            headers={'Content-Type': 'application/json', 'Authorization': f'Bearer {self.api_key}'},
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout) as r:
+            data = json.loads(r.read())
+        return {
+            x['url']: (x.get('raw_content') or '')[:600_000]
+            for x in data.get('results', [])
+            if x.get('url') and x.get('raw_content')
+        }
 
 
 def _url(item) -> str | None:

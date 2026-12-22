@@ -1,5 +1,6 @@
 import argparse
 import json
+import logging
 import sys
 from dataclasses import asdict
 
@@ -18,17 +19,31 @@ def main(argv=None) -> None:
     sub = ap.add_subparsers(dest='cmd', required=True)
     p = sub.add_parser('import-legacy')
     p.add_argument('path')
+    p.add_argument(
+        '--hide-missing', action='store_true', help='Hide (not delete) units that this sheet no longer lists.'
+    )
     sub.add_parser('stats')
+    posters = sub.add_parser('sync-unit-posters', help="Pick each unit's info poster from its public Drive folder.")
+    posters.add_argument('--limit', type=int)
+    posters.add_argument('--workers', type=int, default=6)
+    posters.add_argument('--no-ai', action='store_true', help='OCR only; never ask Gemini about unsure images.')
+    posters.add_argument('--retry-errors', action='store_true', help='Also recheck folders that failed before.')
     geo = sub.add_parser('geocode-projects')
     geo.add_argument('--limit', type=int)
     geo.add_argument('--provider', choices=['auto', 'goong', 'photon', 'nominatim'], default='auto')
     faq = sub.add_parser('faq-import')
     faq.add_argument('--source-dir', required=True)
     faq.add_argument('--apply', action='store_true', help='Persist rows and Qdrant vectors; default is a dry run.')
-    faq.add_argument('--stage-only', action='store_true', help='Persist canonical PostgreSQL rows as pending without loading a model.')
+    faq.add_argument(
+        '--stage-only',
+        action='store_true',
+        help='Persist canonical PostgreSQL rows as pending without loading a model.',
+    )
     worker = sub.add_parser('knowledge-worker')
     worker.add_argument('--once', action='store_true', help='Process at most one queued document and exit.')
     worker.add_argument('--poll-interval', type=float, default=3.0)
+    parcel = sub.add_parser('parcel-add', help='Attach a land parcel read from a certificate photo to a web listing.')
+    parcel.add_argument('spec', help='JSON file: {"listing": {...}, "parcel": {...}, "source_image": "..."}')
     jobs = sub.add_parser('jobs')
     jsub = jobs.add_subparsers(dest='jobs_cmd', required=True)
     jsub.add_parser('list')
@@ -49,10 +64,44 @@ def main(argv=None) -> None:
         from app.application.property.importing import legacy_excel
         from app.infrastructure.excel.legacy_reader import read_sheet
 
-        rows = read_sheet(a.path, legacy_excel.SHEET, legacy_excel.COLUMNS)
-        report = asdict(legacy_excel.import_rows(rows, a.path.rsplit('/', 1)[-1], SqlUnitOfWork))
+        rows = read_sheet(
+            a.path,
+            legacy_excel.SHEET,
+            legacy_excel.COLUMNS,
+            required=legacy_excel.REQUIRED,
+            prefixes=legacy_excel.FUND_PREFIXES,
+        )
+        report = asdict(
+            legacy_excel.import_rows(rows, a.path.rsplit('/', 1)[-1], SqlUnitOfWork, hide_missing=a.hide_missing)
+        )
         report['errors'] = len(report['errors'])
         _print(report)
+    elif a.cmd == 'sync-unit-posters':
+        from functools import partial
+        from pathlib import Path
+
+        from app.application.media import sync_unit_posters
+        from app.application.media.unit_posters import WHITE_MAX, UnitTarget, find_poster
+        from app.infrastructure.config import get_settings
+        from app.infrastructure.drive.public_drive import PublicDrive
+        from app.infrastructure.ocr.image_facts import read_facts, to_jpeg
+
+        logging.getLogger('httpx').setLevel(logging.WARNING)
+        settings = get_settings()
+        ai = None
+        if not a.no_ai:
+            from app.infrastructure.llm.poster_check import GeminiPosterCheck
+
+            ai = GeminiPosterCheck(settings.gemini_api_key, settings.poster_check_model)
+        with SqlUnitOfWork() as uow:
+            targets = [UnitTarget(**t) for t in uow.media.unit_poster_targets(a.limit, retry_errors=a.retry_errors)]
+        drive = PublicDrive()
+        find = partial(
+            find_poster, drive=drive, read_facts=partial(read_facts, ocr_if_white_below=WHITE_MAX), ai_check=ai
+        )
+        _print(
+            sync_unit_posters.run(targets, find, SqlUnitOfWork, Path(settings.media_dir), to_jpeg, workers=a.workers)
+        )
     elif a.cmd == 'stats':
         from app.application.platform.stats import data_summary
 
@@ -76,6 +125,14 @@ def main(argv=None) -> None:
         else:
             from app.infrastructure.geo.nominatim import nominatim_geocoder as geocoder
         _print(run(SqlUnitOfWork, geocoder, provider, a.limit))
+    elif a.cmd == 'parcel-add':
+        from app.application.housing.parcels import attach, parcel_from_spec
+        from app.infrastructure.config import get_settings
+
+        with open(a.spec, encoding='utf-8') as fh:
+            spec = json.load(fh)
+        p = parcel_from_spec(spec['parcel'])
+        _print(attach(SqlUnitOfWork, spec['listing'], p, spec.get('source_image'), get_settings().web_listing_ttl_days))
     elif a.cmd == 'faq-import':
         from app.infrastructure.knowledge.faq_ingestion import import_faq_documents
 
@@ -90,11 +147,16 @@ def main(argv=None) -> None:
         from app.interfaces.jobs.registry import JOBS, schedule_of
 
         if a.jobs_cmd == 'list':
-            _print([
-                {'name': j.name, 'schedule': schedule_of(j).describe() if schedule_of(j) else 'off',
-                 'description': j.description}
-                for j in JOBS.values()
-            ])
+            _print(
+                [
+                    {
+                        'name': j.name,
+                        'schedule': schedule_of(j).describe() if schedule_of(j) else 'off',
+                        'description': j.description,
+                    }
+                    for j in JOBS.values()
+                ]
+            )
         elif a.jobs_cmd == 'run':
             if a.name not in JOBS:
                 raise SystemExit(f'Unknown job {a.name}; choose from {", ".join(JOBS)}')

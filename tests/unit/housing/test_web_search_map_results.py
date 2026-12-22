@@ -3,6 +3,7 @@ import json
 
 from app.application.housing.web_search import (
     HousingWebSearch,
+    _card_location_address,
     _contains_area,
     _criteria_match,
     _geocode_context,
@@ -503,9 +504,7 @@ def test_extracts_old_phuong_shorthand_and_strips_month_suffix():
         'Mua bán nhà đất tại Quận Gò Vấp. Phường 12 (P. An Hội Tây mới). '
         'Đường Bùi Quang Là - P.AHT (P.12 Gò Vấp cũ) - HCM. Giáp Chợ Tân Sơn, Phường 15 Tân Bình.'
     )
-    assert _listing_address(catalog_text) == (
-        'Đường Bùi Quang Là, Phường 12, Quận Gò Vấp, Thành phố Hồ Chí Minh'
-    )
+    assert _listing_address(catalog_text) == ('Đường Bùi Quang Là, Phường 12, Quận Gò Vấp, Thành phố Hồ Chí Minh')
 
 
 def test_hcm_district_geocoding_adds_city_context():
@@ -645,3 +644,25 @@ def test_listing_page_does_not_use_company_office_as_house_location_or_photo():
     assert details['address'].startswith('12 Nguyễn Xí')
     assert details['coordinates']['lat'] == 10.8138
     assert details['images'] == ['https://cdn.example.vn/listings/house.jpg']
+
+
+def test_budget_around_four_billion_rejects_far_cheaper_listing():
+    constraints = _search_constraints('Nhà Đà Nẵng tầm 4 tỷ')
+
+    assert _criteria_match(constraints, 3_050_000_000, None, None) == 'matched'
+    assert _criteria_match(constraints, 2_000_000_000, None, None) is None
+
+
+def test_catalog_card_district_and_title_street_make_a_street_reference():
+    snippet = 'Mua Bán Nhà Riêng Đà Nẵng. 4 4,5 tỷ · 60 m² · 2 Q. Hải Châu (P. Hòa Cường mới) Đăng hôm qua'
+
+    address = _card_location_address('Bán nhà kiệt Hoàng Diệu, 60m², giá 4,5 tỷ', snippet)
+
+    assert address == 'Đường Hoàng Diệu, Phường Hòa Cường, Quận Hải Châu'
+    assert _street_reference_query(f'{address}, Đà Nẵng') == 'Hoàng Diệu, Đà Nẵng'
+    # An alley number is not a street name, and a card without a district gives nothing.
+    assert _card_location_address('Bán nhà số 18C, ngõ 23, Thượng Phúc', 'H. Thanh Trì (X. Đại Thanh mới) Đăng') is None
+    assert _card_location_address('Bán nhà mặt tiền đường 3/2', 'Q. Ninh Kiều (P. Tân An mới) Đăng') == (
+        'Đường 3/2, Phường Tân An, Quận Ninh Kiều'
+    )
+    assert _card_location_address('Nhà đẹp giá tốt', 'Q. Hải Châu') is None

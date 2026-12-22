@@ -35,6 +35,7 @@ class RetrievalTrace(BaseModel):
     criteria: dict[str, int | bool | None] = Field(default_factory=dict)
     map_center: ListingCoordinates | None = None
     area_center: ListingCoordinates | None = None
+    area_boundary: dict | None = None
 
 
 class WebListing(BaseModel):
@@ -59,12 +60,16 @@ class WebListing(BaseModel):
     location_evidence: LocationEvidence | None = None
     context_source_url: HttpUrl | None = None
     saved_at: datetime | None = None
+    match_score: int | None = None
+    match_reasons: list[str] = Field(default_factory=list)
+    featured: bool = False
+    parcel: dict | None = None
 
 
 class ListingSearchResponse(BaseModel):
     query: str
     source: str
-    fallback_status: Literal['pending', 'postgres_random'] = 'pending'
+    fallback_status: Literal['pending', 'postgres_random', 'web_plus_saved', 'saved_only'] = 'pending'
     fallback_message: str
     total_found: int
     fetched_at: datetime
