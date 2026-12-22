@@ -10,8 +10,8 @@ from app.domain.entities import UnitFilter
 from app.domain.enums import CATEGORY_TYPES, DIRECTIONS, Category, UnitStatus
 from app.infrastructure.config import get_settings
 from app.infrastructure.db.repositories import SqlUnitOfWork
-from app.infrastructure.geo.overpass import OverpassClient
-from app.infrastructure.geo.nominatim import nominatim_poi_source
+from app.infrastructure.geo.nominatim import nominatim_poi_source, street_ways
+from app.infrastructure.geo.overpass import OverpassClient, OverpassStreetArea, StreetAreaUnavailable
 from app.infrastructure.geo.routing import default_router
 from app.interfaces.api.public import schemas
 
@@ -46,7 +46,11 @@ def search(
     channel: str | None = None,
     with_poster: bool = False,
 ):
-    return svc.search(q, limit, offset, include_sold, web, channel, with_poster)
+    result = svc.search(q, limit, offset, include_sold, web, channel, with_poster)
+    from app.application.housing.ranking import score_units
+
+    result['units']['items'] = score_units(result['units']['items'], result['projects'], q)
+    return result
 
 
 @router.get('/units', response_model=schemas.UnitPage)
@@ -235,3 +239,28 @@ def map_parcels(bbox: str | None = None):
     from app.application.housing.parcels import map_parcels as load
 
     return load(SqlUnitOfWork, _bbox(bbox))
+
+
+street_areas = OverpassStreetArea(fallback=street_ways)
+
+
+@router.get('/map/street-area', response_model=schemas.StreetAreaResponse)
+def map_street_area(
+    lat: Annotated[float, Query(ge=-90, le=90)],
+    lng: Annotated[float, Query(ge=-180, le=180)],
+    text: Annotated[list[str], Query(max_length=300)],
+):
+    """Circle around the whole road a street-level listing names (no house number), read from OpenStreetMap.
+
+    Loaded after the search so a slow Overpass never delays results. area is null when the road is unknown;
+    retry is true when every source was busy.
+    """
+    from app.domain.housing.street_area import street_name
+
+    name = street_name(*text[:3])
+    if not name:
+        return {'street': None, 'area': None}
+    try:
+        return {'street': name, 'area': street_areas.area(name, lat, lng)}
+    except StreetAreaUnavailable:
+        return {'street': name, 'area': None, 'retry': True}

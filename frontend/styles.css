@@ -488,8 +488,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .house-pin.sel{transform:translate(-50%,-100%) scale(1.08)}
 .reference-pin span{border:1px dashed #dc2626}
 .search-area-pin{display:flex;align-items:center;gap:7px;transform:translate(-50%,-50%);white-space:nowrap;color:#111}
-.search-area-pin span{display:grid;place-items:center;width:28px;height:28px;border:2px dashed #dc2626;border-radius:50%;background:#fff;color:#dc2626;font-size:19px;font-weight:800}
+.search-area-pin span{flex:none;display:grid;place-items:center;width:28px;height:28px;border:2px dashed #dc2626;border-radius:50%;background:#fff;color:#dc2626;font-size:19px;font-weight:800}
 .search-area-pin b{padding:4px 7px;border:1px dashed #dc2626;border-radius:6px;background:#fff;font-size:10px;line-height:1.35;text-align:center}
+.street-area-pin span{display:none}
+.street-area-pin b{border:1.5px dashed #f59e0b;white-space:normal;flex:none;width:210px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 .recommended-pin span{box-shadow:0 0 0 2px #fff;font-weight:800}
 .map-listing-choices{display:grid;gap:8px;max-width:270px}
 .map-listing-choices>button{display:flex;gap:8px;align-items:center;padding:6px;border:1px solid #666;border-radius:6px;background:#161616;color:#fff;text-align:left;cursor:pointer}
@@ -596,3 +598,5 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @media(min-width:821px){.stage.housing-mode .sheetTitle{left:calc(50% + 16px);top:16px}}
 @media(max-width:820px){.stage.housing-mode .sheetTitle{top:10px;left:10px;max-width:60vw}}
 .cards>.rgroup-label{scroll-snap-align:start}
+.map-listing-choices>.map-choices-more{justify-content:center;border:1.5px dashed #6b7280;background:#f3f4f6;color:#111827;font-size:12px;font-weight:700}
+.map-listing-choices>.map-choices-more:hover{background:#e5e7eb}

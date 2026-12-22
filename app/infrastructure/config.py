@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     media_dir: str = '/data/media'
     google_sa_file: str = '/run/secrets/drive-sa.json'
     gemini_api_key: str = ''
+    # Second key, used when the first one is out of quota.
+    gemini_api_key_1: str = ''
     gemini_model: str = 'gemini-3.8-flash'
     qdrant_url: str = 'http://localhost:6335'
     qdrant_api_key: str = ''
@@ -50,6 +52,9 @@ class Settings(BaseSettings):
     faq_draft_preview: bool = False
     # Small vision model for the yes/no "is this the unit's info poster" check in sync-unit-posters.
     poster_check_model: str = 'gemini-3.5-flash-lite'
+    address_reader_model: str = 'gemini-3.5-flash-lite'
+    # Tried in order when the main model is busy or out of free-tier quota (comma separated).
+    address_reader_fallbacks: str = 'gemini-flash-lite-latest,gemini-3.1-flash-lite-preview'
 
 
 @lru_cache

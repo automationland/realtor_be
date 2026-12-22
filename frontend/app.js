@@ -143,7 +143,7 @@ function pinKey(ll){return ll[0].toFixed(7)+','+ll[1].toFixed(7)}
 function mapPoint(lat,lng){const point=[Number(lat),Number(lng)];return Number.isFinite(point[0])&&Number.isFinite(point[1])&&Math.abs(point[0])<=90&&Math.abs(point[1])<=180&&(point[0]!==0||point[1]!==0)?point:null}
 function hasMapLocation(item){return Array.isArray(item?.ll)&&item.ll.length===2&&!!mapPoint(item.ll[0],item.ll[1])}
 function hasPoiMarker(layer,poiId,listingKey){return layer.getLayers().some(m=>{const el=m.getElement?.()?.querySelector('.near-pt');return el?.dataset.poiId===String(poiId)&&el?.dataset.listingKey===listingKey})}
-function drawPins(){layers.clearLayers();Object.keys(PINS).forEach(k=>delete PINS[k]);
+function drawPins(){layers.clearLayers();STREET_GEN++;STREET_DRAWN.clear();Object.keys(PINS).forEach(k=>delete PINS[k]);
   const groups=new Map();
   LIST.filter(hasMapLocation).forEach(l=>{const k=pinKey(l.ll);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(l)});
   groups.forEach(items=>{
@@ -151,14 +151,39 @@ function drawPins(){layers.clearLayers();Object.keys(PINS).forEach(k=>delete PIN
     const reference=lead.coordinates?.precision==='street',recommended=items.some(item=>LIST.indexOf(item)<3);
     const html='<div class="house-pin'+(reference?' reference-pin':'')+(recommended?' recommended-pin':'')+'" id="pin'+lead.id+'" title="'+escapeHtml(items.length>1?items.length+' căn cùng điểm tham chiếu':lead.t)+'"><svg viewBox="0 0 64 84" aria-hidden="true"><path fill="#dc2626" d="M32 0C14.3 0 0 14.3 0 32c0 23 32 52 32 52s32-29 32-52C64 14.3 49.7 0 32 0Z"/><circle cx="32" cy="31" r="14" fill="white"/></svg><span>'+(items.length>1?items.length+' căn · ':recommended?'Đề xuất · ':'')+escapeHtml(lead.price||'')+(reference?' · gần đúng':'')+'</span></div>';
     // Ring the pin: a tight circle for a house-level address, a wide dashed one for a street reference.
-    if(!co)L.circle(lead.ll,{radius:reference?250:35,color:reference?'#f59e0b':'#dc2626',weight:reference?1.5:1,dashArray:reference?'5 5':null,fillColor:reference?'#f59e0b':'#dc2626',fillOpacity:reference?.08:.15,interactive:false}).addTo(layers);
+    if(!co){const ring=L.circle(lead.ll,{radius:reference?250:35,color:reference?'#f59e0b':'#dc2626',weight:reference?1.5:1,dashArray:reference?'5 5':null,fillColor:reference?'#f59e0b':'#dc2626',fillOpacity:reference?.08:.15,interactive:false}).addTo(layers);
+      // No house number: replace the small ring with a circle around the whole road once it loads.
+      if(reference)showStreetArea(lead,ring,items.length)}
     const m=L.marker(lead.ll,{icon:ic(html),zIndexOffset:co?400:0}).addTo(layers);
     if(items.length>1)m.bindPopup(()=>mapListingChoices(items,m),{maxWidth:300,maxHeight:280});
     else m.on('click',()=>pick(lead.id));
     items.forEach(it=>{it.pinLead=lead.id;PINS[it.id]=m});
   });
 }
-function mapListingChoices(items,marker){const panel=document.createElement('div');panel.className='map-listing-choices';const heading=document.createElement('b');heading.textContent=items.length+' căn tại điểm này';panel.append(heading);for(const item of items){const button=document.createElement('button');button.type='button';button.dataset.listingId=item.id;const image=document.createElement('img');image.src=item.images[0];image.alt='';image.referrerPolicy='no-referrer';const copy=document.createElement('span');copy.textContent=(LIST.indexOf(item)<3?'Đề xuất · ':'')+(item.price||'')+' · '+item.t;button.append(image,copy);button.onclick=()=>{marker.closePopup();pick(item.id)};panel.append(button)}return panel}
+const STREET_AREAS=new Map(),STREET_DRAWN=new Set();
+function streetAreaKey(l){return [l.coordinates?.display_name||'',l.address||''].join('|')+'@'+l.ll[0].toFixed(3)+','+l.ll[1].toFixed(3)}
+function streetAreaUrl(l){const q=new URLSearchParams({lat:l.ll[0],lng:l.ll[1]});[l.coordinates?.display_name,l.address].filter(Boolean).forEach(t=>q.append('text',String(t).slice(0,300)));return '/api/v1/map/street-area?'+q}
+function fetchStreetArea(l){const k=streetAreaKey(l);if(!STREET_AREAS.has(k))STREET_AREAS.set(k,fetch(streetAreaUrl(l),{headers:{Accept:'application/json'}}).then(r=>r.ok?r.json():null).catch(()=>null).then(d=>{if(!d)STREET_AREAS.delete(k);return d}));return STREET_AREAS.get(k)}
+function showStreetArea(l,ring,count,tries=0){const gen=STREET_GEN;fetchStreetArea(l).then(d=>{if(gen!==STREET_GEN||!layers.hasLayer(ring))return;
+  // Map servers were busy: keep the small ring and ask again a little later.
+  if(d?.retry&&tries<2){STREET_AREAS.delete(streetAreaKey(l));setTimeout(()=>showStreetArea(l,ring,count,tries+1),15000);return}
+  if(d?.area)drawStreetArea(d,ring,count)})}
+var STREET_GEN=0;
+function drawStreetArea(d,ring,count){const a=d.area,center=mapPoint(a.lat,a.lon);if(!center)return;layers.removeLayer(ring);
+  const key=d.street+'@'+a.lat.toFixed(4)+','+a.lon.toFixed(4);if(STREET_DRAWN.has(key))return;STREET_DRAWN.add(key);
+  L.circle(center,{radius:a.radius_m,color:'#f59e0b',weight:2,dashArray:'7 5',fillColor:'#f59e0b',fillOpacity:.07,interactive:false}).addTo(layers);
+  (a.path||[]).forEach(line=>L.polyline(line,{color:'#f59e0b',weight:5,opacity:.55,interactive:false}).addTo(layers));
+  const top=center;
+  L.marker(top,{icon:ic('<div class="search-area-pin street-area-pin"><span>⌖</span><b>Đường '+escapeHtml(d.street||'')+'<br>'+(count>1?count+' tin':'Tin')+' chưa có số nhà · căn nằm đâu đó dọc tuyến đường này</b></div>'),interactive:false,zIndexOffset:-100}).addTo(layers)}
+function mapListingChoices(items,marker){const panel=document.createElement('div');panel.className='map-listing-choices';const heading=document.createElement('b');heading.textContent=items.length+' căn tại điểm này';panel.append(heading);
+  const choice=item=>{const button=document.createElement('button');button.type='button';button.dataset.listingId=item.id;const image=document.createElement('img');image.src=item.images[0];image.alt='';image.referrerPolicy='no-referrer';const copy=document.createElement('span');copy.textContent=(isFeatured(item)?'Đề xuất · ':'')+(item.price||'')+' · '+item.t;button.append(image,copy);button.onclick=()=>{marker.closePopup();pick(item.id)};return button};
+  // Recommended units first; the rest wait behind "còn N căn khác" so the popup stays short.
+  const ranked=[...items].sort((a,b)=>LIST.indexOf(a)-LIST.indexOf(b)),featured=ranked.filter(isFeatured),shown=featured.length?featured:ranked.slice(0,1),rest=ranked.slice(shown.length);
+  shown.forEach(item=>panel.append(choice(item)));
+  if(rest.length){const more=document.createElement('button');more.type='button';more.className='map-choices-more';more.textContent='Còn '+rest.length+' căn khác · Xem thêm';more.onclick=e=>{e?.stopPropagation?.();more.hidden=true;rest.forEach(item=>panel.append(choice(item)))};panel.append(more)}
+  // Keep clicks inside the popup from reaching the map, which would close it.
+  L.DomEvent?.disableClickPropagation(panel);
+  return panel}
 function dropListing(id){LIST=LIST.filter(item=>item.id!==id);if(state.focus===id)state.focus=null;if(state.ctx?.id===id){state.ctx=null;clearRoutes();nearLayer.clearLayers()}drawPins();rail();document.querySelectorAll('.selected-listing-detail').forEach(node=>node.remove());if(!LIST.length)toast('Ảnh căn không tải được nên đã bỏ tin và ghim khỏi bản đồ.')}
 function selPin(id){const lead=LIST.find(l=>l.id===id)?.pinLead;LIST.forEach(l=>{const e=$('pin'+l.id);if(e)e.classList.toggle('sel',l.id===lead)});Object.values(PINS).forEach(m=>m.setZIndexOffset(0));if(PINS[id])PINS[id].setZIndexOffset(2000)}
 function card(l){
@@ -185,8 +210,8 @@ function unitCard(l,photo,price,title,features,nearBlock){const u=l.unit,extra=[
   '<div class="acts"><button class="btn sec" type="button" onclick="openListingPhotos('+l.id+',0)">Xem phiếu căn</button></div>'+nearBlock+'</div>'}
 function unitItem(u,i,projects){const p=projects.get(u.project.id),area=u.area_net??u.area_gross??u.land_area;
   return {id:i+1,kind:'unit',unit:u,ll:p?.location?mapPoint(p.location.lat,p.location.lng):null,coordinates:null,price:u.list_price?money(u.list_price):'Giá liên hệ',priceVnd:u.list_price,
-    title:u.code+' · '+u.project.name,t:u.code+' · '+u.project.name,d:'Kho công ty',w:'Kho công ty',url:null,why:'',areaSqm:area,bedrooms:u.bedrooms,propertyType:u.unit_type,images:[u.poster_url],
-    reasons:['Căn trong kho công ty','Có phiếu thông tin'],s:['Kho công ty',p?.location?'Vị trí dự án':'Chưa có tọa độ dự án']}}
+    title:u.code+' · '+u.project.name,t:u.code+' · '+u.project.name,d:'Kho công ty',w:'Kho công ty',url:null,why:'',areaSqm:area,bedrooms:u.bedrooms,propertyType:u.unit_type,images:[u.poster_url],matchScore:u.match_score,
+    reasons:[...(u.match_reasons||[]),'Căn trong kho công ty','Có phiếu thông tin'],s:['Kho công ty',p?.location?'Vị trí dự án':'Chưa có tọa độ dự án']}}
 function listingDescription(value){const text=cleanListingSnippet(value||'');if(!text)return '';const short=text.length>120?text.slice(0,117).trimEnd()+'…':text;return '<p class="listing-summary">'+escapeHtml(short)+'</p>'+(text.length>120?'<details class="listing-description"><summary>Xem mô tả</summary><p>'+escapeHtml(text)+'</p></details>':'')}
 function listingEvidence(l){const e=l.locationEvidence;if(!e)return '';return '<details class="listing-description"><summary>Đối chiếu khu vực và nguồn tin</summary><p>Khu vực yêu cầu: '+escapeHtml(e.requested_area)+'.<br>'+ (e.source_field==='catalog_card'?'Danh mục nguồn và thẻ tin ghi: ':'Tin ghi: ')+escapeHtml(cleanListingSnippet(e.evidence_text,1200))+'<br>'+(l.fetchedAt?'Tra cứu lúc '+escapeHtml(new Date(l.fetchedAt).toLocaleString('vi-VN')):'')+(safeListingUrl(e.context_source_url)?'<br><a href="'+escapeHtml(safeListingUrl(e.context_source_url))+'" target="_blank" rel="noopener noreferrer">Mở danh mục nguồn ↗</a>':'')+'</p></details>'}
 let photoViewer=null,photoItems=[],photoIndex=0,photoReturnFocus=null;
@@ -364,13 +389,26 @@ function focus(id,zoom=14.8){const l=LIST.find(x=>x.id===id);if(!l)return;if(sta
 let tab='web';
 function rail(){
   const located=LIST.filter(hasMapLocation);
-  $('rtabs').innerHTML='<span class="map-result-count">'+LIST.length+' tin phù hợp · '+located.length+' căn có vị trí · '+Math.min(3,LIST.length)+' gợi ý nổi bật</span>';
-  const top=LIST.slice(0,3),more=LIST.slice(3);
-  $('cards').innerHTML=(more.length?'<div class="rgroup-label">Phù hợp nhất</div>':'')+top.map(l=>webRail(l,true)).join('')+(more.length?'<div class="rgroup-label more">Các căn khác · '+more.length+'</div>'+more.map(l=>webRail(l,false)).join(''):'');
+  $('rtabs').innerHTML='<span class="map-result-count">'+Math.min(FEATURED,LIST.length)+' đề xuất khớp nhất'+(LIST.length>FEATURED?' · '+(LIST.length-FEATURED)+' căn khác xem trên bản đồ':'')+'</span>';
+  // Only the best matches get a card; the rest stay as pins (or in the "no location" list).
+  $('cards').innerHTML=LIST.slice(0,FEATURED).map(l=>webRail(l,true)).join('');
   $('cards').querySelectorAll('.rimg img').forEach(img=>img.addEventListener('error',()=>{const fallback=document.createElement('span');fallback.className='rimg-empty';fallback.textContent='⌂';img.replaceWith(fallback)}));
   $('cards').onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();$('cards').scrollBy({left:e.deltaY*1.2,behavior:'smooth'})}};
   $('cards').querySelectorAll('.rc').forEach(c=>{c.onclick=()=>pick(Number(c.dataset.id));c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(Number(c.dataset.id))}}});renderUnlocated()
 }
+// The rail shows only the best few matches; every other located result is just a pin on the map.
+const FEATURED=3;
+function isFeatured(l){const i=LIST.indexOf(l);return i>-1&&i<FEATURED}
+// Company units and web listings share one 0–100 fit score; on a tie the company unit (verified data) goes first.
+function fitScore(l){return Number.isFinite(l.matchScore)?l.matchScore:-1}
+// Among similar fits, recommend different buildings: at most one unit per project in the first places,
+// as long as it scores within this many points of the best result.
+const DIVERSE_WITHIN=15;
+function projectKey(l){return l.kind==='unit'?'p'+l.unit?.project?.id:'w'+l.id}
+function diversify(list,slots=FEATURED){const best=list.length?fitScore(list[0]):0,picked=[],seen=new Set();
+  for(const l of list){if(picked.length>=slots)break;const k=projectKey(l);if(!seen.has(k)&&fitScore(l)>=best-DIVERSE_WITHIN){picked.push(l);seen.add(k)}}
+  const rest=list.filter(l=>!picked.includes(l));return [...picked,...rest.slice(0,Math.max(0,slots-picked.length)),...rest.slice(Math.max(0,slots-picked.length))]}
+function rankResults(units,web){return diversify([...units,...web].map((l,i)=>({l,i})).sort((a,b)=>(fitScore(b.l)-fitScore(a.l))||((a.l.kind==='unit'?0:1)-(b.l.kind==='unit'?0:1))||a.i-b.i).map(x=>x.l))}
 function renderUnlocated(){document.querySelectorAll('.map-unlocated').forEach(node=>node.remove());const missing=LIST.filter(item=>!hasMapLocation(item));if(!missing.length)return;const panel=document.createElement('details');panel.className='map-unlocated';const heading=document.createElement('summary');heading.textContent=missing.length+' tin đúng khu vực · chưa có tọa độ';panel.append(heading);for(const item of missing){const button=document.createElement('button');button.type='button';button.textContent=item.t;button.onclick=()=>pick(item.id);panel.append(button)}$('stage').append(panel)}
 
 /* ---------- AI tự lướt căn ---------- */
@@ -407,28 +445,37 @@ async function sSearch(r,searchQuery=lastQuestion,afterSearchMessage=null){
     const [web,inventory]=await Promise.all([
       fetch('/api/v1/listings/search?q='+q+'&limit=10',{headers:{Accept:'application/json'}}).then(async res=>{const d=await res.json();if(!res.ok)throw new Error(d.detail||`HTTP ${res.status}`);return d}),
       // Company inventory: only units whose info poster was synced from Drive, so every card has a real photo.
-      fetch('/api/v1/search?q='+q+'&limit=6&web=false&channel=map&with_poster=true',{headers:{Accept:'application/json'}}).then(res=>res.ok?res.json():null).catch(()=>null)
+      fetch('/api/v1/search?q='+q+'&limit=40&web=false&channel=map&with_poster=true',{headers:{Accept:'application/json'}}).then(res=>res.ok?res.json():null).catch(()=>null)
     ]);
     if(!alive(r))return;
     const projects=new Map((inventory?.projects||[]).map(p=>[p.id,p]));
-    const unitList=(inventory?.units?.items||[]).filter(u=>isMediaPath(u.poster_url)).map((u,i)=>unitItem(u,i,projects));
+    // Score the first 40 matches, keep the 6 that fit best, spread over projects (the inventory API orders by price, not fit).
+    const unitList=diversify(rankResults((inventory?.units?.items||[]).filter(u=>isMediaPath(u.poster_url)).map((u,i)=>unitItem(u,i,projects)),[]),6).slice(0,6);
+    unitList.forEach((u,i)=>{u.id=i+1});  // web ids follow on from these
     const webList=(web.results||[]).filter(isResidentialListing).map((item,index)=>({id:unitList.length+index+1,kind:'web',ll:['address','street'].includes(item.coordinates?.precision)?mapPoint(item.coordinates.lat,item.coordinates.lon):null,coordinates:item.coordinates||null,price:item.price_text||'Giá chưa có trong tin',priceVnd:item.price_vnd,title:item.title,t:item.title,w:item.source_domain,d:item.source_domain,url:item.url,why:item.snippet||'',address:item.address,areaSqm:item.area_sqm,bedrooms:item.bedrooms,bathrooms:item.bathrooms,propertyType:item.property_type,images:propertyPhotos(item),criteriaMatch:item.criteria_match||'matched',locationEvidence:item.location_evidence,fetchedAt:item.saved_at||web.fetched_at,saved:String(item.id||'').startsWith('saved-'),matchScore:item.match_score,reasons:item.match_reasons||[],parcel:item.parcel||null,s:[item.source_domain,'Địa chỉ và tọa độ cấp căn'],m:1,searchRank:item.search_rank}));
     const strictCandidates=webList.filter(item=>item.criteriaMatch==='matched'&&propertyPhotos(item).length>0).slice(0,10);
     live('Đang kiểm tra ảnh căn nhà…');
     const photoChecks=await Promise.all(strictCandidates.map(hasLoadedPropertyPhoto));
     if(!alive(r))return;
-    LIST=[...unitList,...strictCandidates.filter((item,index)=>photoChecks[index])];
+    LIST=rankResults(unitList,strictCandidates.filter((item,index)=>photoChecks[index]));
     drawPins();rail();
     const located=LIST.filter(hasMapLocation);
     const unlocated=LIST.length-located.length;
     if(LIST.length)$('rail').classList.add('on');
     const areaCenter=web.retrieval?.area_center||(web.retrieval?.map_center?.precision==='approximate'?web.retrieval.map_center:null);
     const areaOverlay=unlocated?(drawAreaBoundary(web.retrieval?.area_boundary,unlocated)||drawSearchArea(areaCenter,web.retrieval?.requested_area||state.housing.area||'',unlocated)):null;
-    if(located.length){const bounds=L.latLngBounds(located.map(item=>item.ll));if(areaOverlay)bounds.extend(areaOverlay.circle.getBounds());map.flyToBounds(bounds,{paddingTopLeft:[36,44],paddingBottomRight:[36,innerWidth>820?148:210],maxZoom:areaOverlay?13:15,duration:1.2})}
+    // Frame the recommended results so all of them are visible at once; open none: the user picks.
+    const featuredLocated=located.filter(isFeatured),frame=featuredLocated.length?featuredLocated:located;
+    map.closePopup?.();if(typeof hideHov==='function')hideHov();
+    if(frame.length){const bounds=L.latLngBounds(frame.map(item=>item.ll));if(areaOverlay&&!featuredLocated.length)bounds.extend(areaOverlay.circle.getBounds());
+      const opts={paddingTopLeft:[60,70],paddingBottomRight:[60,innerWidth>820?190:240],maxZoom:featuredLocated.length>1?15:14};
+      map.invalidateSize?.({pan:false});map.flyToBounds(bounds,{...opts,duration:1.2});
+      // The chat dock may still be opening and narrowing the map: frame again once it has settled, unless the user already picked one.
+      if(typeof setTimeout==='function')setTimeout(()=>{if(!alive(r)||state.focus!=null)return;map.invalidateSize?.({pan:false});map.flyToBounds(bounds,{...opts,duration:.6})},900)}
     else if(areaOverlay)map.fitBounds(areaOverlay.circle.getBounds(),{padding:[48,48],maxZoom:areaOverlay.radius<=1400?13:11,animate:true});
-    const inventoryNote=unitList.length?'Kho công ty có <b>'+inventory.units.total.toLocaleString('vi-VN')+' căn</b> khớp kèm phiếu thông tin; đang hiện '+unitList.length+' căn đầu (nhãn <b>Kho công ty</b>).':'';
+    const inventoryNote=unitList.length?'Kho công ty có <b>'+inventory.units.total.toLocaleString('vi-VN')+' căn</b> khớp kèm phiếu thông tin; đang hiện '+unitList.length+' căn khớp nhu cầu nhất (nhãn <b>Kho công ty</b>).':'';
     const parts=LIST.length
-      ?['Tìm được <b>'+LIST.length+' tin có ảnh đúng khu vực '+escapeHtml(web.retrieval?.requested_area||state.housing.area||'đang tìm')+'</b>. '+located.length+' căn có vị trí trên map; '+Math.min(3,LIST.length)+' gợi ý nổi bật.'+(LIST.length>located.length?' Mở mục “Tin chưa có tọa độ” trên map để xem nguồn và chi tiết các tin còn lại.':'')+' Bấm ghim hoặc thẻ để xem chi tiết, ảnh và tiện ích.'+(LIST.some(item=>item.coordinates?.precision==='street')?' Ghim ghi “gần đúng” là điểm tham chiếu theo đường, khoảng cách gần đúng.':'')]
+      ?['Tìm được <b>'+LIST.length+' tin có ảnh đúng khu vực '+escapeHtml(web.retrieval?.requested_area||state.housing.area||'đang tìm')+'</b>. '+Math.min(FEATURED,LIST.length)+' căn khớp nhu cầu nhất hiện ở thanh bên dưới'+(LIST.length>FEATURED?'; '+(LIST.length-FEATURED)+' căn khác chỉ ghim vị trí trên bản đồ, bấm ghim để xem':'')+'.'+(LIST.length>located.length?' Mở mục “Tin chưa có tọa độ” trên map để xem nguồn và chi tiết các tin còn lại.':'')+' Bấm ghim hoặc thẻ để xem chi tiết, ảnh và tiện ích.'+(LIST.some(item=>item.coordinates?.precision==='street')?' Ghim ghi “gần đúng” là điểm tham chiếu theo đường, khoảng cách gần đúng.':'')]
       :['Chưa truy xuất được tin có ảnh đủ chứng cứ đúng khu vực <b>'+escapeHtml(web.retrieval?.requested_area||state.housing.area||searchQuery)+'</b>. Anh/chị có thể ghi thêm tỉnh/thành phố hoặc bổ sung địa chỉ cụ thể.'];
     if(['postgres_random','web_plus_saved','saved_only'].includes(web.fallback_status)&&LIST.length)parts.push(escapeHtml(web.fallback_message||'Đang gợi ý tin đã lưu trong kho dữ liệu cùng khu vực.'));
     if(afterSearchMessage&&LIST.length)parts.push(escapeHtml(afterSearchMessage));

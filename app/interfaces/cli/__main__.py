@@ -13,6 +13,14 @@ def _print(obj) -> None:
     print(json.dumps(obj, ensure_ascii=False, indent=2, default=str))
 
 
+def _known_addresses(path: str | None) -> dict | None:
+    if not path:
+        return None
+    with open(path, encoding='utf-8') as f:
+        rows = json.load(f)['results']
+    return {r['project']: r['address'] for r in rows if r.get('address')}
+
+
 def main(argv=None) -> None:
     setup_logging()
     ap = argparse.ArgumentParser(prog='python -m app.interfaces.cli')
@@ -31,6 +39,12 @@ def main(argv=None) -> None:
     geo = sub.add_parser('geocode-projects')
     geo.add_argument('--limit', type=int)
     geo.add_argument('--provider', choices=['auto', 'goong', 'photon', 'nominatim'], default='auto')
+    addr = sub.add_parser(
+        'research-project-addresses', help='Find addresses of projects without a location on the web, then geocode.'
+    )
+    addr.add_argument('--limit', type=int)
+    addr.add_argument('--apply', action='store_true', help='Save addresses and pins; default is a dry run.')
+    addr.add_argument('--addresses', help='JSON output of an earlier run: reuse its addresses, redo only geocoding.')
     faq = sub.add_parser('faq-import')
     faq.add_argument('--source-dir', required=True)
     faq.add_argument('--apply', action='store_true', help='Persist rows and Qdrant vectors; default is a dry run.')
@@ -106,6 +120,32 @@ def main(argv=None) -> None:
         from app.application.platform.stats import data_summary
 
         _print(data_summary(SqlUnitOfWork))
+    elif a.cmd == 'research-project-addresses':
+        from app.application.property.project_addresses import run
+        from app.infrastructure.config import get_settings
+        from app.infrastructure.geo.nominatim import nominatim_geocoder
+        from app.infrastructure.geo.photon import photon_geocoder
+        from app.infrastructure.llm.address_extract import GeminiAddressReader
+        from app.infrastructure.websearch.tavily import TavilySearch
+
+        s = get_settings()
+        if not s.tavily_api_key:
+            raise SystemExit('TAVILY_API_KEY is empty in deploy/.env')
+        logging.basicConfig(level=logging.INFO, format='%(message)s')
+        logging.getLogger('httpx').setLevel(logging.WARNING)
+        out = run(
+            SqlUnitOfWork,
+            TavilySearch(s.tavily_api_key, timeout=20),
+            GeminiAddressReader(
+                [s.gemini_api_key, s.gemini_api_key_1],
+                [s.address_reader_model, *filter(None, s.address_reader_fallbacks.split(','))],
+            ),
+            [nominatim_geocoder, photon_geocoder],
+            limit=a.limit,
+            apply=a.apply,
+            known=_known_addresses(a.addresses),
+        )
+        print(json.dumps(out, ensure_ascii=False, indent=1))
     elif a.cmd == 'geocode-projects':
         from app.application.property.geocode_projects import run
 

@@ -66,3 +66,27 @@ def rank_listings(results: list[dict], query: str) -> list[dict]:
     for index, item in enumerate(ranked):
         item['featured'] = index < FEATURED
     return ranked
+
+
+def score_units(units: list[dict], projects: list[dict], query: str) -> list[dict]:
+    """Give company units the same fit score as web listings, so the map can show the best few of both.
+
+    Company data is verified (code, price, poster), so evidence and photos count in full; the pin is
+    the project's location when it has one.
+    """
+    constraints = _search_constraints(query)
+    located = {p.get('id') for p in projects if p.get('location')}
+    out = []
+    for unit in units:
+        item = {
+            'price_vnd': unit.get('list_price'),
+            'bedrooms': unit.get('bedrooms'),
+            'coordinates': {'precision': 'address'} if (unit.get('project') or {}).get('id') in located else None,
+            'location_evidence': {'source_field': 'address'},
+            'images': [unit.get('poster_url')] * 4 if unit.get('poster_url') else [],
+        }
+        score, reasons = score_listing(item, constraints)
+        reasons = [r.replace('Có vị trí chính xác trên bản đồ', 'Có vị trí dự án trên bản đồ') for r in reasons]
+        reasons = [r for r in reasons if r != 'Địa chỉ ghi rõ đúng khu vực']
+        out.append({**unit, 'match_score': score, 'match_reasons': reasons})
+    return out

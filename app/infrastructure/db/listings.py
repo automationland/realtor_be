@@ -245,6 +245,20 @@ class SqlListingRepository:
         ).all()
         return [(int(i), str(n)) for i, n in rows]
 
+    def set_project_address(
+        self, project_id: int, *, address: str | None, ward: str | None, province: str | None
+    ) -> None:
+        """Fill only empty address fields: an address someone typed in stays."""
+        self.s.execute(
+            update(ProjectRow)
+            .where(ProjectRow.id == project_id)
+            .values(
+                address=func.coalesce(ProjectRow.address, address),
+                ward=func.coalesce(ProjectRow.ward, ward),
+                province=func.coalesce(ProjectRow.province, province),
+            )
+        )
+
     def set_location(self, project_id: int, lat: float, lng: float, source: str) -> None:
         self.s.execute(
             update(ProjectRow)

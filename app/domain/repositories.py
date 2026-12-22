@@ -48,6 +48,10 @@ class ListingRepository(Protocol):
 
     def set_location(self, project_id: int, lat: float, lng: float, source: str) -> None: ...
 
+    def set_project_address(
+        self, project_id: int, *, address: str | None, ward: str | None, province: str | None
+    ) -> None: ...
+
     def map_features(self, bbox: tuple[float, float, float, float] | None) -> list[dict]: ...
 
 

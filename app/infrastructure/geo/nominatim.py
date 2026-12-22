@@ -277,3 +277,41 @@ async def area_boundary(area: str) -> dict | None:
             log.warning('boundary lookup failed for %s: %s', area, exc)
             return None
     return _BOUNDARY_CACHE[key]
+
+
+def street_ways(name: str, lat: float, lon: float, span_deg: float = 0.055) -> dict | None:
+    """Road pieces named `name` near a point, in Overpass `out geom` shape; None when Nominatim fails.
+
+    Fallback for whole-road circles when every Overpass server is busy: Nominatim returns at most
+    40 pieces, so a very long road may come back partly.
+    """
+    from app.domain.housing.street_area import street_name
+
+    try:
+        rows = _nominatim_get(
+            {
+                'q': f'Đường {name}',
+                'format': 'jsonv2',
+                'limit': 40,
+                'countrycodes': 'vn',
+                'polygon_geojson': 1,
+                'viewbox': f'{lon - span_deg},{lat + span_deg},{lon + span_deg},{lat - span_deg}',
+                'bounded': 1,
+            }
+        )
+    except (httpx.HTTPError, ValueError) as exc:
+        log.info('nominatim street ways failed: %s', exc)
+        return None
+    wanted = strip_accents(name).casefold()
+    elements = []
+    for row in rows:
+        found = street_name(str(row.get('name') or '')) or str(row.get('name') or '')
+        if row.get('category') != 'highway' or strip_accents(found).casefold() != wanted:
+            continue
+        geo = row.get('geojson') or {}
+        lines = [geo['coordinates']] if geo.get('type') == 'LineString' else []
+        if geo.get('type') == 'MultiLineString':
+            lines = geo['coordinates']
+        for line in lines:
+            elements.append({'type': 'way', 'geometry': [{'lat': p[1], 'lon': p[0]} for p in line]})
+    return {'elements': elements}

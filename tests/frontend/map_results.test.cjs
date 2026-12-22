@@ -39,7 +39,7 @@ test('approximate area radius follows the search granularity',()=>{
   assert.equal(ctx.areaSearchRadius('Tỉnh Đồng Nai'),18000);
   assert.equal(ctx.areaSearchRadius('Tân Kỳ Tân Quý','Đường Tân Kỳ Tân Quý, Quận Bình Tân'),900);
 });
-test('ten results stay on map, three best first then the rest, no duplicate chat cards or automatic detail',async()=>{
+test('ten results all stay pinned, but only the three best get a card; no duplicate chat cards or automatic detail',async()=>{
   const results=Array.from({length:10},(_,i)=>({
     title:'Bán nhà '+(i+1),url:'https://example.com/house/'+i,criteria_match:'matched',
     coordinates:{precision:'address',lat:21+i*.001,lon:105.8},images:['https://example.com/'+i+'.jpg'],
@@ -47,7 +47,7 @@ test('ten results stay on map, three best first then the rest, no duplicate chat
   const cards={querySelectorAll:()=>[],replaceChildren(){}};
   const railClasses=new Set();
   const elements={cards,rtabs:{replaceChildren(){}},rail:{classList:{add(x){railClasses.add(x)},remove(x){railClasses.delete(x)}}}};
-  let request,pins,appends=0,selected=0;
+  let request,pins,framed,appends=0,selected=0;
   const ctx=vm.createContext({LIST:[],state:{housing:{area:'Hà Nội'}},lastQuestion:'Tìm nhà Hà Nội',
     document:{querySelectorAll:()=>[],createElement(){appends++;return{}}},
     $:id=>elements[id]||{},clearOverlay(){},stopTour(){},clearRoutes(){},nearLayer:{clearLayers(){}},
@@ -55,7 +55,7 @@ test('ten results stay on map, three best first then the rest, no duplicate chat
     fetch:async url=>{(request||=[]).push(url);return{ok:true,json:async()=>({results})}},
     isResidentialListing:()=>true,propertyPhotos:l=>l.images,mapPoint:(lat,lng)=>[lat,lng],
     hasLoadedPropertyPhoto:async()=>true,hasMapLocation:l=>!!l.ll,escapeHtml:String,
-    map:{flyToBounds(){}},L:{latLngBounds:ll=>ll},innerWidth:1200,ai:async()=>{},chips(){},
+    map:{flyToBounds(bounds){framed=bounds}},L:{latLngBounds:ll=>ll},innerWidth:1200,ai:async()=>{},chips(){},
     showListingDetail(){selected++},pick(){selected++},renderUnlocated(){},
   });
   evaluate('function rail(', '/* ---------- AI tự lướt căn',ctx);
@@ -63,8 +63,11 @@ test('ten results stay on map, three best first then the rest, no duplicate chat
   await ctx.sSearch(1);
   assert.ok(request.some(url=>/^\/api\/v1\/listings\/search\?.*limit=10/.test(url)));
   assert.ok(request.some(url=>/^\/api\/v1\/search\?.*with_poster=true/.test(url)));
-  assert.equal(ctx.LIST.length,10);assert.equal(pins,10);assert.equal(cards.innerHTML,'<div class="rgroup-label">Phù hợp nhất</div>1|2|3|<div class="rgroup-label more">Các căn khác · 7</div>4|5|6|7|8|9|10|');
+  assert.equal(ctx.LIST.length,10);assert.equal(pins,10);assert.equal(cards.innerHTML,'1|2|3|');
+  assert.match(elements.rtabs.innerHTML,/3 đề xuất khớp nhất · 7 căn khác xem trên bản đồ/);
   assert.equal(selected,0);assert.equal(appends,0);assert.equal(ctx.state.focus,null);
+  // the map frames the three recommended pins, not all ten
+  assert.equal(framed.length,3);
   assert.ok(railClasses.has('on'));
 });
 test('suggestion rail stays visible and includes photo listings without house coordinates',async()=>{
@@ -85,22 +88,28 @@ test('suggestion rail stays visible and includes photo listings without house co
   await ctx.sSearch(1);
   assert.ok(railClasses.has('on'),JSON.stringify({count:ctx.LIST.length,message:messages}));
   assert.equal(cards.innerHTML,'1|');
-  assert.match(elements.rtabs.innerHTML,/1 tin phù hợp · 0 căn có vị trí · 1 gợi ý nổi bật/);
+  assert.match(elements.rtabs.innerHTML,/>1 đề xuất khớp nhất<\/span>/);
 });
-test('every listing sharing one map point remains individually selectable, including number ten',()=>{
+test('every result sharing a map point is pinned; the popup shows the recommended ones and hides the rest behind "xem thêm"',()=>{
   const items=Array.from({length:10},(_,i)=>({id:i+1,t:'House '+(i+1),price:'3 tỷ',images:['https://example.com/'+i+'.jpg'],ll:[21,105.8]}));
   const panels=[];let chosen;
-  const node=()=>({children:[],dataset:{},append(...children){this.children.push(...children)}});
-  const ctx=vm.createContext({LIST:items,PINS:{},layers:{clearLayers(){}},
+  const node=()=>({children:[],dataset:{},append(...children){this.children.push(...children)},remove(){panel.children.splice(panel.children.indexOf(this),1)}});
+  let panel;
+  const ctx=vm.createContext({LIST:items,PINS:{},state:{},layers:{clearLayers(){}},
     hasMapLocation:()=>true,pinKey:()=> 'one-point',escapeHtml:String,ic:html=>html,
     document:{createElement:node},pick:id=>chosen=id,
     L:{circle:()=>({addTo(){return this}}),marker:()=>({addTo(){return this},bindPopup(factory){panels.push(factory);return this},
       closePopup(){},on(){return this}})},
   });
   evaluate('function drawPins(', 'function dropListing(',ctx);
+  evaluate('function rail(', '/* ---------- AI tự lướt căn',ctx);
   ctx.drawPins();assert.equal(Object.keys(ctx.PINS).length,10);assert.equal(panels.length,1);
-  const panel=panels[0]();assert.equal(panel.children.length,11);
-  panel.children[10].onclick();assert.equal(chosen,10);
+  panel=panels[0]();
+  // heading, 3 recommended, "còn 7 căn khác"
+  assert.equal(panel.children.length,5);
+  const more=panel.children[4];assert.equal(more.textContent,'Còn 7 căn khác · Xem thêm');
+  more.onclick();assert.equal(more.hidden,true);assert.equal(panel.children.length,12);
+  panel.children[11].onclick();assert.equal(chosen,10);
 });
 
 test('company units with a synced poster come first, pinned at their project',async()=>{
@@ -132,4 +141,23 @@ test('company units with a synced poster come first, pinned at their project',as
   assert.equal(JSON.stringify(unit.ll),'[21.01,105.75]');
   assert.equal(ctx.LIST[1].id,2);
   assert.match(messages[0],/42 căn/);
+});
+
+test('company units and web listings are ranked together by fit score',()=>{
+  const ctx=vm.createContext({LIST:[],state:{}});
+  evaluate('function rail(', '/* ---------- AI tự lướt căn',ctx);
+  const units=[{id:1,kind:'unit',matchScore:62},{id:2,kind:'unit',matchScore:90}];
+  const web=[{id:3,kind:'web',matchScore:88},{id:4,kind:'web',matchScore:62},{id:5,kind:'web'}];
+  assert.equal(JSON.stringify(ctx.rankResults(units,web).map(l=>l.id)),'[2,3,1,4,5]');
+});
+
+test('recommendations spread over projects when another building fits almost as well',()=>{
+  const ctx=vm.createContext({LIST:[],state:{}});
+  evaluate('function rail(', '/* ---------- AI tự lướt căn',ctx);
+  const u=(id,project,score)=>({id,kind:'unit',unit:{project:{id:project}},matchScore:score});
+  const ranked=ctx.rankResults([u(1,7,97),u(2,7,97),u(3,7,96),u(4,9,90),u(5,7,95)],[{id:6,kind:'web',matchScore:70}]);
+  // project 9 (90) is within 15 points of the best and joins; the web listing (70) is not, so a second Imperia unit fills
+  assert.equal(JSON.stringify(ranked.map(l=>l.id)),'[1,4,2,3,5,6]');
+  const one=ctx.rankResults([u(1,7,97),u(2,7,96),u(3,7,95)],[]);
+  assert.equal(JSON.stringify(one.map(l=>l.id)),'[1,2,3]');
 });
